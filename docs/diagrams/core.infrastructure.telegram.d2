@@ -13,8 +13,8 @@ direction: down
 
 telegram: {
   telegram-handlers: "telegram-handlers\n(вход)"
-  telegram-notifier: "telegram-notifier\n(выход)"
-  telegram-channel-cache: "telegram-channel-cache\n(хранилище + доставка)"
+  telegram-notifier: "telegram-notifier.adapter\n(выход)"
+  telegram-channel-cache: "telegram-channel-cache.adapter\n(хранилище + доставка)"
 }
 
 workers: {
@@ -22,18 +22,24 @@ workers: {
 }
 
 application: {
-  enqueue-download
-  jobs: "download-job\ndeliver-job"
+  use-cases: {
+    enqueue-download
+    download-job
+    deliver-job
+  }
 }
 
-domain.ports: {
+application.ports: {
   notifier
   resource-cache
 }
 
-telegram.telegram-handlers -> application.enqueue-download
-workers.queue-poller -> application.jobs
-telegram.telegram-notifier -> domain.ports.notifier: implements
-telegram.telegram-channel-cache -> domain.ports.resource-cache: implements
-application.jobs -> domain.ports.notifier: uses
-application.jobs -> domain.ports.resource-cache: uses
+telegram.telegram-handlers -> application.use-cases.enqueue-download
+workers.queue-poller -> application.use-cases.download-job
+workers.queue-poller -> application.use-cases.deliver-job
+telegram.telegram-notifier -> application.ports.notifier: implements
+telegram.telegram-channel-cache -> application.ports.resource-cache: implements
+application.use-cases.download-job -> application.ports.notifier: uses
+application.use-cases.deliver-job -> application.ports.notifier: uses
+application.use-cases.download-job -> application.ports.resource-cache: uses
+application.use-cases.deliver-job -> application.ports.resource-cache: uses

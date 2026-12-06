@@ -1,0 +1,208 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+## Playbook
+
+- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.0.0`.
+- **Profile:** `service`.
+- **Deviations:** none recorded.
+
+## Project Overview
+
+Telegram bot that downloads music/video via yt-dlp and caches tracks in a private Telegram channel to avoid re-downloading.
+
+**Two channels:**
+- Bot — accepts links from users, queues downloads, forwards results
+- Private channel — stores all downloaded files; bot forwards from there
+
+## Stack
+
+- **Runtime**: Bun (TypeScript, no compilation step)
+- **Bot**: Telegraf
+- **DB**: SQLite via `bun:sqlite` + Drizzle ORM (`drizzle-orm/bun-sqlite`), files `data/app.db` and `data/telegram.db`
+- **Downloader**: yt-dlp via `Bun.spawn` (no wrapper library)
+- **Config**: zod schema, `loadConfig(env)` in `src/config.ts`
+- **Colors/logging**: chalk
+
+## Running
+
+```bash
+bun run dev      # watch mode
+bun run start    # production
+bun run typecheck
+bun test         # unit tests next to code + integration in tests/
+```
+
+**Required on host**: `yt-dlp`, `ffmpeg`
+
+## Architecture
+
+Clean architecture: dependencies point inward — `infrastructure → application → domain`. Diagrams:
+`docs/diagrams/core.d2` (layers and ports), `core.infrastructure.ports.d2` (which infra implements which port)
+and `core.infrastructure.telegram.d2` (where Telegram plugs in). One diagram = one question, ≤ ~12 nodes.
+Types/ports live in the code — read it directly, it's the source of truth.
+
+```
+src/
+├── domain/               # no dependencies: Resource, QueueItem/QueueStatus, BlockReason, backoff
+├── application/
+│   ├── ports/            # outbound contracts: downloader, notifier, resource stores/delivery,
+│   │                     # staged file, clock, worker log
+│   ├── repositories/     # domain state contracts: queue, resource, error log
+│   ├── use-cases/        # one class per scenario, single public execute()
+│   ├── shared/           # pure helpers (*.util.ts)
+│   └── index.ts          # layer barrel
+├── infrastructure/
+│   ├── adapters/         # yt-dlp, telegram-notifier, telegram-channel-cache, fs-cache,
+│   │                     # staged-file, system-clock (outbound); telegram-client/send-media is a
+│   │                     # shared helper, implements no port
+│   ├── repositories/     # sqlite implementations + telegram-owned refs/users (interface next to impl)
+│   ├── db/               # open DBs, migrate, Drizzle schema
+│   ├── presentation/     # incoming Telegram adapter, health server, URL extraction
+│   ├── localization/     # user-facing texts + t()
+│   ├── workers/          # queue-poller: download and delivery pools
+│   └── index.ts          # layer barrel
+├── composition/          # infrastructure.module.ts → application.module.ts →
+│                         # presentation.module.ts, root.module.ts (composeApp), index.ts
+├── config.ts             # the only process.env reader: zod schema → AppConfig
+├── logger.ts             # the only logger, redacts every argument
+├── redact.ts             # masks the bot token in anything logged/persisted
+└── main.ts               # loadConfig → registerSecret → composeApp → lifecycle (workers, health, bot, signals)
+```
+
+Composition modules pick the concrete implementations and are the only place that constructs them
+(`arch-bnd-05`); use cases receive their dependencies through the constructor and never build adapters.
+`main.ts` owns lifecycle and exit codes.
+
+`presentation` is an incoming adapter: it calls `application`, while `telegram-notifier`/`telegram-channel-cache`
+are outgoing adapters that implement ports. Same technology, different roles (`arch-bnd-06`).
+
+## Database
+
+Two SQLite files in `DATA_DIR` (default `./data`), WAL mode:
+- `app.db` — `queue`, `resource`, `error_log`
+- `telegram.db` — `telegram_reply_refs`, `telegram_resource_refs`, `users`
+
+Schema = Drizzle tables in `src/infrastructure/db/schema/`, migrations = SQL files in `drizzle/app/` and
+`drizzle/telegram/` (shipped in the Docker image), applied on startup by `migrate()` in `openAppDb`/`openTelegramDb`
+(journal table `__drizzle_migrations`). The `0000_baseline` migrations are `CREATE TABLE IF NOT EXISTS`, so they are a
+no-op on databases that predate Drizzle.
+
+The resource id column is `resource_id` everywhere (`queue`, `resource`, `telegram_resource_refs`). Databases
+created before 2026-09 (`track_id`, `telegram_track_refs`) are converted on startup by the idempotent
+`renameColumnIfExists`/`renameTableIfExists` in `src/infrastructure/db/schema-utils.ts`, called from
+`openAppDb`/`openTelegramDb` before the Drizzle migrations. Not backward compatible: an older
+image can't read a converted database — back up `DATA_DIR` before deploying.
+
+**queue.status values** (`QueueStatus` in `domain/queue.ts`): `pending` → `processing` → `downloaded` → `delivering` → `done`
+(or `failed`). A job has two stages with their own in-flight state and retry counter: *download* (`retries`, `retry_after`)
+ends with the file staged on disk (`queue.file_path`, status `downloaded`); *delivery* (`deliver_retries`,
+`deliver_retry_after`) sends it. A failing delivery is retried without downloading again. If the staged file is gone
+(a restart clears the temp dir) the job goes back to `pending`, spending one download attempt.
+
+**queue.block_reason** (`BlockReason` in `domain/block-reason.ts`) — why a job was permanently stopped:
+`geo` (geo-restricted), `drm`, `too_large` (over the 50MB Bot API limit), `too_long` (audio whose duration alone can't fit the limit, refused before downloading), `crashed_repeatedly` (the
+process died mid-download MAX_RETRIES times). Such jobs are `failed` with the reason set.
+- With `PROXY` configured, on startup all jobs with `block_reason = 'geo'` are requeued to `pending`, staggered
+  30s apart (`RequeueBlockedJobsUseCase` in `main.ts`).
+- `processing` jobs from a crashed run are recovered on startup by `RecoverStuckJobsUseCase`: the crash counts as an
+  attempt; after `MAX_RETRIES` the job becomes `failed` / `crashed_repeatedly` and the user is notified.
+- `retry_after` — unix timestamp, job won't be claimed before this time (exponential backoff: 30s → 60s → 120s).
+
+**Changing the schema**: edit the table in `src/infrastructure/db/schema/{app,telegram}.ts`, run `bun run db:generate`
+(drizzle-kit writes the next SQL file into `drizzle/app` or `drizzle/telegram`), review it, commit schema + SQL + the
+`meta/` snapshot together. Repositories (`infrastructure/repositories/`) are the only place that queries the tables; SQL the
+query builder can't express (`UPDATE … FROM` with a window function in `requeueByBlockReason`) stays raw via `sql`.
+
+**error_log** — every failed attempt is written here (`ErrorLogRepository`) with job_id, url, error, timestamp.
+The `queue.error` field only keeps the last error.
+
+## Worker
+
+- Two pools started by `startQueuePollers`: `WORKER_CONCURRENCY` download workers (default 3, claim `pending`) and
+  `DELIVER_CONCURRENCY` delivery workers (default 1, claim `downloaded`)
+- Each worker has its own colored logger (worker #1 = cyan, #2 = magenta, #3 = yellow, then repeating)
+- Double `while(true)`: outer catches unexpected crashes and restarts after 5s, inner is the job loop
+- Retry logic: max 3 attempts per stage, exponential backoff between retries
+- Permanent failures (no retry): HTTP 404, geo restriction, DRM, over 50MB — the job goes to `failed`, the
+  user is notified (`NotifierPort`)
+
+## Logging and secrets
+
+Every Bot API url contains the token, and Bun's fetch errors keep the full url in their `path` field, so a
+raw error print leaks it (it happened on 2026-09-23 — see `docs/diary/2026-09-26_token-in-logs-and-polling-crash.md`).
+Therefore:
+
+- `logger.*` pushes every argument through `redact()` (`src/redact.ts`) — the token pattern plus the exact
+  token registered by `registerSecret(config.botToken)` in `main.ts`. `errorMessage()` (`application/shared/error-message.util.ts`)
+  redacts too, since it is persisted in `error_log` / `queue.error`.
+- `main.ts` installs `unhandledRejection` / `uncaughtException` handlers so nothing is printed by Bun's own
+  (unredacted) handler. A rejection is logged and survived; an uncaught exception is logged and exits 1.
+- Never `console.log` an error object directly — use the logger.
+- `startBot` (`presentation/telegram-bot.ts`) restarts long polling in-process: telegraf only retries
+  getUpdates errors named `FetchError`, and Bun's native fetch (which also shims `node-fetch`) throws plain
+  `Error` with `code: "ECONNRESET"`, which used to kill the process. `bot.catch` keeps a failing handler from
+  tearing polling down.
+
+## Bot texts
+
+Every user-facing text lives in `src/infrastructure/localization/telegram.localization.json` (flat keys, e.g.
+`message.queued`, `failure.geo`); code reads them through `t(key, params)` (`localization/t.ts`). Edit the JSON freely:
+a text may use `{placeholders}` from the list in `TEXT_PARAMS` (`t.ts`) — fewer than listed is fine, unknown ones fail
+`assertTextsValid()` on startup. Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key still used
+in code fails `tsc`. `localization/t.test.ts` checks the file.
+
+## Downloader
+
+- Audio → mp3 (yt-dlp `-x --audio-format mp3 --audio-quality 0`)
+- Video → mp4 (`--merge-output-format mp4`)
+- Format detection: `vcodec != null && vcodec != 'none'` → video, otherwise audio
+- Playlists: `--flat-playlist -J` to get entries, then each track queued separately
+- Flat-playlist entries have `url` field, not `webpage_url` — both handled in `parseMeta`
+- Files > 50MB are rejected (Telegram Bot API limit): job `failed` with `block_reason = too_large`, user notified
+
+## Env vars
+
+All read once by `loadConfig(env)` in `src/config.ts` (zod schema); a missing or malformed value fails the boot.
+
+| Var | Required | Description |
+|-----|----------|-------------|
+| `BOT_TOKEN` | yes | Telegram bot token |
+| `CHANNEL_ID` | yes | Private channel ID (e.g. `-1001234567890`) |
+| `PROXY` | no | socks5 proxy (e.g. `socks5://localhost:9090`) |
+| `WORKER_CONCURRENCY` | no | Number of parallel download workers (default 3) |
+| `DELIVER_CONCURRENCY` | no | Number of parallel delivery workers (default 1) |
+| `CONTENT_DIR` | no | Directory for permanent mp3/mp4 storage (default `./content`) |
+| `CACHE_TO_CHANNEL` | no | Upload/cache tracks in the private channel (default `true`; `false` sends directly to the user, no dedup) |
+| `SAVE_TO_CONTENT_DIR` | no | Save a permanent local copy to `CONTENT_DIR` (default `true`; `false` deletes the temp file after sending) |
+| `TMP_DIR` | no | Temp dir for downloads (default `/tmp/ytdlp`) |
+| `DATA_DIR` | no | Directory for `app.db` + `telegram.db` (default `./data`) |
+| `HEALTH_PORT` | no | Port of the `/healthz` liveness endpoint (default 3000) |
+| `YT_DLP_PATH` | no | yt-dlp executable (default `yt-dlp` from PATH) |
+| `MAX_TRACK_DURATION_SECONDS` | no | Audio longer than this is refused before downloading (default: derived from the 50MB limit, ≈28 min at mp3 quality 0) |
+| `ALLOW_PLAYLIST_DOWNLOADS` | no | Playlists are rejected unless `true` (default `false`; set after the 1800-track incident) |
+
+## Tests
+
+- Unit tests live next to the code: `*.test.ts` (use cases — `*.use-case.test.ts`), ports faked.
+- Integration tests that raise a real boundary (SQLite, files) live in `tests/`; shared setup — `tests/harness.ts`.
+- `bun test` runs both. Release requires typecheck + tests to pass.
+
+## CI/CD
+
+GitHub Actions in `.github/workflows/release.yml`:
+1. **test** job — `bun install --frozen-lockfile`, typecheck and `bun test` in the same `oven/bun` image as prod; the release waits for it
+2. **release** job — semantic-release on push to `master`/`beta`, bumps version, creates GitHub release, updates `package.json` + `CHANGELOG.md`
+3. **docker** job — builds multi-platform image (amd64/arm64), pushes to `ghcr.io/iwwwanow/kanalveschaniya:VERSION` and `:latest`
+
+Versioning via conventional commits. Config in `.releaserc.json`.
+
+## Docs
+
+Flat under `docs/`, per the shared rules:
+- `docs/planning.md` — architecture decisions, task priority, open questions
+- `docs/testing.md` — manual test scenarios
+- `docs/specs/` — specs for individual features/services (e.g. `session-app.specs.md`)
+- `docs/diagrams/*.d2` — architecture diagrams
+- `docs/backlog/`, `docs/diary/` — standalone notes and session logs

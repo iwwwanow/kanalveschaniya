@@ -6,33 +6,39 @@ vars: {
 
 direction: down
 
-# Вопрос диаграммы: какая часть infrastructure подключена к какому порту домена.
-# (Порты вызывают два этапа задачи, download-job и deliver-job; связку делает main.ts.)
+# Вопрос диаграммы: какая часть infrastructure подключена к какому порту application.
+# (Порты вызывают два этапа задачи, download-job и deliver-job; связку делает composition.)
 
-application.jobs: "download-job\ndeliver-job"
+application.use-cases: "download-job\ndeliver-job"
 
-domain: {
-  ports: {
-    downloader
-    notifier
-    resource-archive: "resource-archive\n(resource-store + findFile)"
-    resource-cache: "resource-cache\n(resource-store + delivery)"
-  }
+application.ports: {
+  downloader
+  notifier
+  staged-file
+  clock
+  resource-archive: "resource-archive\n(resource-store + findFile)"
+  resource-cache: "resource-cache\n(resource-store + delivery)"
 }
 
-infrastructure: {
+infrastructure.adapters: {
   yt-dlp
   telegram-notifier
-  fs-cache-adapter
+  fs-cache
   telegram-channel-cache
+  staged-file
+  system-clock
 }
 
-application.jobs -> domain.ports.downloader: uses
-application.jobs -> domain.ports.resource-archive: "save / findFile"
-application.jobs -> domain.ports.resource-cache: "find / save / deliver"
-application.jobs -> domain.ports.notifier: "failures, direct send"
+application.use-cases -> application.ports.downloader: uses
+application.use-cases -> application.ports.resource-archive: "save / findFile"
+application.use-cases -> application.ports.resource-cache: "find / save / deliver"
+application.use-cases -> application.ports.notifier: "failures, direct send"
+application.use-cases -> application.ports.staged-file: "size / exists / stage / remove"
+application.use-cases -> application.ports.clock: nowSeconds
 
-infrastructure.yt-dlp -> domain.ports.downloader: implements
-infrastructure.telegram-notifier -> domain.ports.notifier: implements
-infrastructure.fs-cache-adapter -> domain.ports.resource-archive: implements
-infrastructure.telegram-channel-cache -> domain.ports.resource-cache: implements
+infrastructure.adapters.yt-dlp -> application.ports.downloader: implements
+infrastructure.adapters.telegram-notifier -> application.ports.notifier: implements
+infrastructure.adapters.fs-cache -> application.ports.resource-archive: implements
+infrastructure.adapters.telegram-channel-cache -> application.ports.resource-cache: implements
+infrastructure.adapters.staged-file -> application.ports.staged-file: implements
+infrastructure.adapters.system-clock -> application.ports.clock: implements

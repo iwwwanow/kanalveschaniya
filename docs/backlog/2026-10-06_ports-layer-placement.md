@@ -1,5 +1,11 @@
 # Где живут порты: все в `domain/` — пересмотреть
 
+**Решено (2026-12-06):** вариант «Clean у Мартина» — порт принадлежит вызывающему, порты и
+репозитории объявляются в `application/` (`application/ports`, `application/repositories`),
+`domain/` оставляет только модель и инварианты. Правило плейбука — `arch-uc-04`, `arch-uc-05`;
+`kanalveschaniya` приведён к нему в `docs/backlog/2026-12-06_playbook-refactor.md`. Текст ниже —
+исходный разбор от 2026-10-06.
+
 Сейчас все порты лежат в `src/domain/`: репозитории (`QueueRepository`, `ErrorLogRepository`) и внешние сервисы (`DownloaderPort`, `NotifierPort`, `ResourceStorePort`, `DeliveryPort`). В `application/` только use-case'ы и их input/result-типы, единственное исключение — `WorkerLog` (`application/worker-log.ts`). Это осознанная модель «domain = контракты ядра, application = только оркестрация» (подробности — `docs/diary/2026-08-22_clean-architecture-refactor.md`). Модель корректна: зависимости направлены внутрь.
 
 Есть ещё два общепринятых варианта:

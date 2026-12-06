@@ -68,7 +68,7 @@ Drizzle (`feat(db)!`): схема БД несовместима с 2.x — **п�
       `Record<BlockReason, string>`/исчерпывающий `switch`; `toQueueItem` валидирует значение из БД.
       Разблокирует шаги 6 и 7. Подробности — `docs/backlog/2026-08-26_blockreason-shared-type.md`.
 - [x] **2. `ErrorLogRepository`.** `domain/error-log.ts` (интерфейс, `add(jobId, url, error)`) +
-      `infrastructure/repository/error-log-repository.ts`; `appDb` уходит из `ProcessDownloadJobDeps`.
+      `infrastructure/repositories/sqlite-error-log.repository.ts`; `appDb` уходит из `ProcessDownloadJobDeps`.
 - [x] **3. Use-case `getUserQueueStatus`.** `/status` перестаёт ходить в `QueueRepository` напрямую из
       `telegram-handlers`; из диаграммы уходит стрелка `presentation -> domain.repository`.
 - [x] **4. `TelegramUsersRepository`.** Сырой `INSERT OR IGNORE INTO users` уходит из handlers в
@@ -109,6 +109,20 @@ Drizzle (`feat(db)!`): схема БД несовместима с 2.x — **п�
   (см. `CLAUDE.md`, «Database»).
 - Закрыто 2026-09-20: `too_large` сохраняет `blockReason` (статус `failed`); `CLAUDE.md` синхронизирован
   с кодом (`geo_blocked` убран, структура папок и env-переменные обновлены).
+
+## Приведение к плейбуку (2026-12-06)
+
+Проект приведён к профилю `service` плейбука `iwwwanow/architecture` v1.0.0 (отступлений нет,
+версия и профиль — в `AGENTS.md`):
+- порты — `application/ports/`, репозитории — `application/repositories/` + `infrastructure/repositories/`;
+- юс-кейсы — классы с единственным `execute` в `application/use-cases/*.use-case.ts`;
+- сборка — `composition/` (`buildInfrastructure` → `buildApplication` → `buildPresentation` → `composeApp`);
+- конфиг — `loadConfig(env)` на zod в `src/config.ts`, `DATA_DIR` в схеме;
+- артефакт стадии — через `StagedFilePort`, время — через `ClockPort`: в юс-кейсах нет `fs`/`Date.now`;
+- тесты — unit рядом с кодом, интеграционные (реальная SQLite) в `tests/` + `tests/harness.ts`;
+- документация — плоский `docs/` (`planning.md`, `testing.md`), `docs/agents/` убран.
+
+Подробности и порядок — `docs/backlog/2026-12-06_playbook-refactor.md`.
 
 ## Задачи по приоритету
 
@@ -225,5 +239,3 @@ Drizzle (`feat(db)!`): схема БД несовместима с 2.x — **п�
 
 - `users.username` — telegram-профильная деталь в generic-таблице `users`, нигде не читается обратно.
   Кандидат на переезд в `infrastructure` (`telegram_users`) либо удаление. Решение отложено, не блокирует.
-- `docs/agents/planning.md`/`docs/agents/list.md`/`docs/agents/testing.md` живут в `docs/agents/`-вложенности,
-  что не совпадает с каноном из корневого `~/CLAUDE.md` (плоский `docs/`). Юзер решит сам, переносить ли.
