@@ -1,19 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { QueueStatus } from "../src/domain/queue";
-import { BlockReason } from "../src/domain/block-reason";
-import { openTelegramDb } from "../src/infrastructure/db/telegram-db";
-import { createErrorLogRepository } from "../src/infrastructure/repository/error-log-repository";
-import { createQueueRepository } from "../src/infrastructure/repository/queue-repository";
-import { createResourceRepository } from "../src/infrastructure/repository/resource-repository";
-import { createTelegramReplyRefsRepository } from "../src/infrastructure/repository/telegram-reply-refs";
-import { createTelegramResourceRefsRepository } from "../src/infrastructure/repository/telegram-resource-refs";
-import { createTelegramUsersRepository } from "../src/infrastructure/repository/telegram-users";
-import { newAppDb, tmpDir } from "./helpers";
+import { BlockReason, QueueStatus } from "../src/domain";
+import {
+  openTelegramDb,
+  SqliteErrorLogRepository,
+  SqliteQueueRepository,
+  SqliteResourceRepository,
+  SqliteTelegramReplyRefsRepository,
+  SqliteTelegramResourceRefsRepository,
+  SqliteTelegramUsersRepository,
+} from "../src/infrastructure";
+import { newAppDb, tmpDir } from "./harness";
 
 describe("queue repository", () => {
   test("enqueue returns the new id; findPending* see pending/processing jobs only", async () => {
     const { db } = newAppDb();
-    const queue = createQueueRepository(db);
+    const queue = new SqliteQueueRepository(db);
 
     const a = await queue.enqueue({ url: "http://a", userId: 1, resourceId: "ra" });
     const b = await queue.enqueue({ url: "http://b", userId: 1 });
@@ -29,7 +30,7 @@ describe("queue repository", () => {
 
   test("claim takes the oldest claimable job, marks it processing, and skips jobs whose retry_after is in the future", async () => {
     const { db } = newAppDb();
-    const queue = createQueueRepository(db);
+    const queue = new SqliteQueueRepository(db);
     const later = await queue.enqueue({ url: "http://later", userId: 1 });
     const now = await queue.enqueue({ url: "http://now", userId: 1 });
     await queue.updateStatus(later, QueueStatus.Pending, { retryAfter: Math.floor(Date.now() / 1000) + 3600 });
@@ -43,7 +44,7 @@ describe("queue repository", () => {
 
   test("updateStatus changes only the fields in the patch", async () => {
     const { db } = newAppDb();
-    const queue = createQueueRepository(db);
+    const queue = new SqliteQueueRepository(db);
     const id = await queue.enqueue({ url: "http://a", userId: 1 });
     await queue.updateStatus(id, QueueStatus.Failed, { error: "boom", blockReason: BlockReason.Drm, retries: 2 });
     await queue.updateStatus(id, QueueStatus.Pending, { retryAfter: 123 });
@@ -66,7 +67,7 @@ describe("queue repository: delivery stage", () => {
 
   test("a downloaded job carries its staged file; new columns default sensibly", async () => {
     const { db } = newAppDb();
-    const queue = createQueueRepository(db);
+    const queue = new SqliteQueueRepository(db);
     const id = await queue.enqueue({ url: "http://a", userId: 1 });
     const fresh = (await queue.claim())!;
     expect([fresh.filePath, fresh.deliverRetries, fresh.deliverRetryAfter]).toEqual([null, 0, null]);
@@ -78,7 +79,7 @@ describe("queue repository: delivery stage", () => {
 
   test("claimForDelivery takes the oldest downloaded job whose backoff has passed and marks it delivering", async () => {
     const { db } = newAppDb();
-    const queue = createQueueRepository(db);
+    const queue = new SqliteQueueRepository(db);
     const waiting = await queue.enqueue({ url: "http://waiting", userId: 1 });
     const ready = await queue.enqueue({ url: "http://ready", userId: 1 });
     const pending = await queue.enqueue({ url: "http://pending", userId: 1 });
@@ -94,7 +95,7 @@ describe("queue repository: delivery stage", () => {
 
   test("a job in a delivery state still counts as active (no duplicate enqueue)", async () => {
     const { db } = newAppDb();
-    const queue = createQueueRepository(db);
+    const queue = new SqliteQueueRepository(db);
     const id = await queue.enqueue({ url: "http://a", userId: 1, resourceId: "ra" });
     for (const status of [QueueStatus.Downloaded, QueueStatus.Delivering]) {
       await queue.updateStatus(id, status);
@@ -107,7 +108,7 @@ describe("queue repository: delivery stage", () => {
 describe("resource / error log repositories", () => {
   test("resource: save overwrites the row (title, duration) and refreshes it; missing title/duration read as empty", async () => {
     const { db } = newAppDb();
-    const repo = createResourceRepository(db);
+    const repo = new SqliteResourceRepository(db);
 
     await repo.save({ resourceId: "r", url: "http://old", title: "Old", duration: 10 });
     await repo.save({ resourceId: "r", url: "http://new", title: "New", duration: 20 });
@@ -120,7 +121,7 @@ describe("resource / error log repositories", () => {
 
   test("error log: every failure is appended", async () => {
     const { db } = newAppDb();
-    const repo = createErrorLogRepository(db);
+    const repo = new SqliteErrorLogRepository(db);
     await repo.add(1, "http://a", "first");
     await repo.add(1, "http://a", "second");
     expect(db.query<{ c: number }, []>("SELECT COUNT(*) c FROM error_log").get()!.c).toBe(2);
@@ -131,7 +132,7 @@ describe("telegram repositories", () => {
   const open = () => openTelegramDb(tmpDir("kv-tg-"));
 
   test("reply refs: save replaces the previous ref of the same job", async () => {
-    const repo = createTelegramReplyRefsRepository(open());
+    const repo = new SqliteTelegramReplyRefsRepository(open());
     await repo.save(1, 100, 5);
     await repo.save(1, 200, null);
     expect(await repo.get(1)).toEqual({ jobId: 1, chatId: 200, messageId: null });
@@ -139,7 +140,7 @@ describe("telegram repositories", () => {
   });
 
   test("resource refs: save replaces the channel message of the same resource", async () => {
-    const repo = createTelegramResourceRefsRepository(open());
+    const repo = new SqliteTelegramResourceRefsRepository(open());
     await repo.save("r", 1);
     await repo.save("r", 2);
     expect(await repo.get("r")).toEqual({ resourceId: "r", channelMessageId: 2 });
@@ -147,7 +148,7 @@ describe("telegram repositories", () => {
 
   test("users: the first username wins (insert or ignore)", async () => {
     const db = open();
-    const repo = createTelegramUsersRepository(db);
+    const repo = new SqliteTelegramUsersRepository(db);
     await repo.upsert(7, "first");
     await repo.upsert(7, "second");
     expect(db.query<{ username: string }, []>("SELECT username FROM users WHERE user_id = 7").get()!.username).toBe("first");

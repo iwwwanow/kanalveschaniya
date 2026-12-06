@@ -1,5 +1,3 @@
-import { config } from "../../../config";
-
 // Bypasses Telegraf's own HTTP client (fs.createReadStream + multipart-stream,
 // piped through Bun's Node-compat fetch shim) for file uploads specifically.
 // That path streams the request body with no known Content-Length, and Bun's
@@ -11,20 +9,26 @@ import { config } from "../../../config";
 // This also sidesteps a telegraf/Bun bug where telegraf's own error handler
 // (redactToken) crashes the whole process with "Attempted to assign to readonly
 // property" when the underlying fetch error's `message` isn't writable.
+//
+// A shared technical helper of two adapters (telegram-notifier, telegram-channel-cache);
+// it implements no port of its own (arch-uc-06).
 
 interface SendMediaResult {
   messageId: number;
 }
 
-export async function sendMedia(opts: {
-  chatId: number | string;
-  filePath: string;
-  filename: string;
-  isVideo: boolean;
-  caption?: string;
-  duration?: number;
-  title?: string;
-}): Promise<SendMediaResult> {
+export async function sendMedia(
+  botToken: string,
+  opts: {
+    chatId: number | string;
+    filePath: string;
+    filename: string;
+    isVideo: boolean;
+    caption?: string;
+    duration?: number;
+    title?: string;
+  },
+): Promise<SendMediaResult> {
   const method = opts.isVideo ? "sendVideo" : "sendAudio";
   const field = opts.isVideo ? "video" : "audio";
   const mimeType = opts.isVideo ? "video/mp4" : "audio/mpeg";
@@ -39,7 +43,7 @@ export async function sendMedia(opts: {
   if (opts.duration) form.append("duration", String(opts.duration));
   if (!opts.isVideo && opts.title) form.append("title", opts.title);
 
-  const res = await fetch(`https://api.telegram.org/bot${config.botToken}/${method}`, {
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
     method: "POST",
     body: form,
   });

@@ -1,11 +1,12 @@
 import { Telegraf, TelegramError } from "telegraf";
-import { config } from "../../config";
 import { logger } from "../../logger";
 import { registerHandlers, type TelegramHandlersDeps } from "./telegram-handlers";
 
-export function createBot(deps: Omit<TelegramHandlersDeps, "bot">): Telegraf {
-  const bot = new Telegraf(config.botToken);
-  registerHandlers({ bot, ...deps });
+// Incoming adapter: the bot calls use cases, the queue/use cases know nothing about Telegraf.
+// The Telegraf instance itself is created at the composition root — the outgoing Telegram
+// adapters (notifier, channel cache) share it.
+export function setupBot(bot: Telegraf, deps: TelegramHandlersDeps): Telegraf {
+  registerHandlers(deps);
   // Telegraf's default error handler sets process.exitCode = 1 and rethrows, which tears down the
   // polling loop over one failed reply (a user who blocked the bot, a deleted chat). A handler
   // error is logged and the update dropped; the queue keeps its own retry/failure lifecycle.

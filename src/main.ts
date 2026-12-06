@@ -1,38 +1,20 @@
-import { mkdirSync } from "fs";
-import { join } from "path";
+import { BlockReason } from "./domain";
+import { loadConfig } from "./config";
 import { logger } from "./logger";
-import { assertTextsValid } from "./infrastructure/localization/t";
-import { config } from "./config";
 import { registerSecret } from "./redact";
-import { openAppDb } from "./infrastructure/db/app-db";
-import { openTelegramDb } from "./infrastructure/db/telegram-db";
-import { createQueueRepository } from "./infrastructure/repository/queue-repository";
-import { createErrorLogRepository } from "./infrastructure/repository/error-log-repository";
-import { createResourceRepository } from "./infrastructure/repository/resource-repository";
-import { createTelegramReplyRefsRepository } from "./infrastructure/repository/telegram-reply-refs";
-import { createTelegramResourceRefsRepository } from "./infrastructure/repository/telegram-resource-refs";
-import { createTelegramUsersRepository } from "./infrastructure/repository/telegram-users";
-import { createYtDlpDownloader } from "./infrastructure/adapters/yt-dlp";
-import { createTelegramNotifier } from "./infrastructure/adapters/telegram-notifier";
-import { createTelegramChannelCache } from "./infrastructure/adapters/telegram-channel-cache";
-import { createFsCacheAdapter } from "./infrastructure/adapters/fs-cache-adapter";
-import type { ResourceArchivePort, ResourceCachePort } from "./domain/resource-cache";
-import { createEnqueueDownload } from "./application/enqueue-download";
-import { createGetUserQueueStatus } from "./application/get-user-queue-status";
-import { createRecoverStuckJobs } from "./application/recover-stuck-jobs";
-import { createRequeueBlockedJobs } from "./application/requeue-blocked-jobs";
-import { BlockReason } from "./domain/block-reason";
-import { createDownloadJob } from "./application/download-job";
-import { createDeliverJob } from "./application/deliver-job";
-import { createBot, startBot } from "./infrastructure/presentation/telegram-bot";
-import { startHealthServer } from "./infrastructure/presentation/health-server";
-import { startQueuePollers } from "./infrastructure/workers/queue-poller";
+import { composeApp } from "./composition";
 
-// Fail on boot (not mid-reply) if telegram.localization.json was edited into an invalid state.
-assertTextsValid();
+const config = loadConfig(process.env);
 
 // Before anything can log: the token must never reach stdout/stderr (see redact.ts).
 registerSecret(config.botToken);
+
+// Bun's native fetch ignores Node-style http.Agent (e.g. from https-proxy-agent);
+// it routes through a proxy only via these env vars. Set before the first Telegram call.
+if (config.proxy) {
+  process.env.HTTPS_PROXY ??= config.proxy;
+  process.env.HTTP_PROXY ??= config.proxy;
+}
 
 // Bun's default handlers print the raw thrown value, and its fetch errors carry the full request
 // URL — bot token included — in `path`. Anything that escapes to the process level is logged
@@ -47,75 +29,9 @@ process.on("uncaughtException", (err) => {
   process.exit(1);
 });
 
-// DATA_DIR handling preserved as-is (read directly, not via config.ts) — resolves
-// app.db + telegram.db.
-const dataDir = process.env.DATA_DIR ?? join(import.meta.dir, "../data");
-mkdirSync(dataDir, { recursive: true });
+const app = composeApp(config);
 
-const appDb = openAppDb(dataDir);
-const telegramDb = openTelegramDb(dataDir);
-
-const queueRepo = createQueueRepository(appDb);
-const resourceRepo = createResourceRepository(appDb);
-const replyRefs = createTelegramReplyRefsRepository(telegramDb);
-const resourceRefs = createTelegramResourceRefsRepository(telegramDb);
-const users = createTelegramUsersRepository(telegramDb);
-const errorLog = createErrorLogRepository(appDb);
-const downloader = createYtDlpDownloader();
-
-const enqueueDownload = createEnqueueDownload(queueRepo);
-const getUserQueueStatus = createGetUserQueueStatus(queueRepo);
-
-const bot = createBot({
-  enqueueDownload,
-  replyRefs,
-  getUserQueueStatus,
-  users,
-});
-
-const notifier = createTelegramNotifier({ bot, replyRefs, maxFileSizeBytes: config.maxFileSizeBytes });
-
-const caches: ResourceCachePort[] = [];
-const archives: ResourceArchivePort[] = [];
-if (config.cacheToChannel) {
-  caches.push(
-    createTelegramChannelCache({
-      bot,
-      channelId: config.channelId,
-      resource: resourceRepo,
-      resourceRefs,
-      replyRefs,
-    })
-  );
-}
-if (config.saveToContentDir) {
-  archives.push(createFsCacheAdapter({ contentDir: config.contentDir, resource: resourceRepo }));
-}
-
-const downloadJob = createDownloadJob({
-  queue: queueRepo,
-  downloader,
-  resources: resourceRepo,
-  caches,
-  archives,
-  notifier,
-  errorLog,
-  maxFileSizeBytes: config.maxFileSizeBytes,
-  registerPlaylistEntryOrigin: (childJobId, userId) => replyRefs.save(childJobId, userId, null),
-});
-
-const recoverStuckJobs = createRecoverStuckJobs({ queue: queueRepo, notifier });
-const requeueBlockedJobs = createRequeueBlockedJobs(queueRepo);
-
-const deliverJob = createDeliverJob({
-  queue: queueRepo,
-  resources: resourceRepo,
-  caches,
-  notifier,
-  errorLog,
-});
-
-await recoverStuckJobs(logger);
+await app.application.recoverStuckJobs.execute(logger);
 
 // With a PROXY configured, jobs that earlier failed as geo-blocked get another chance.
 // Staggered by GEO_REQUEUE_STAGGER_SECONDS (backoffSeconds' own base interval) instead of
@@ -124,14 +40,17 @@ await recoverStuckJobs(logger);
 // upload double-buffering fixed earlier (see docs/diary/2026-09-06_oom-restart-storm-research.md).
 const GEO_REQUEUE_STAGGER_SECONDS = 30;
 if (config.proxy) {
-  await requeueBlockedJobs({ reason: BlockReason.Geo, staggerSeconds: GEO_REQUEUE_STAGGER_SECONDS });
+  await app.application.requeueBlockedJobs.execute({
+    reason: BlockReason.Geo,
+    staggerSeconds: GEO_REQUEUE_STAGGER_SECONDS,
+  });
   logger.info("requeued geo-blocked jobs for retry (proxy is set), staggered to avoid a cold-start burst");
 }
-startQueuePollers({ queue: queueRepo, downloadJob, deliverJob });
 
-startHealthServer(config.healthPort);
+app.presentation.startWorkers();
+app.presentation.startHealthServer();
 
-const botRunner = startBot(bot);
+const botRunner = app.presentation.startBot();
 logger.bot.info("started");
 
 process.once("SIGINT", () => botRunner.stop("SIGINT"));

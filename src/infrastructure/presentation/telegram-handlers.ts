@@ -1,25 +1,23 @@
 import type { Telegraf } from "telegraf";
 import { message, channelPost } from "telegraf/filters";
-import { config } from "../../config";
 import { logger } from "../../logger";
 import { extractUrls } from "./extract-url";
-import { t } from "../localization/t";
-import type { EnqueueDownloadFn } from "../../application/enqueue-download";
-import type { GetUserQueueStatusFn } from "../../application/get-user-queue-status";
-import type { TelegramReplyRefsRepository } from "../repository/telegram-reply-refs.interfaces";
-import type { TelegramUsersRepository } from "../repository/telegram-users.interfaces";
+import { t } from "../localization";
+import type { EnqueueDownloadUseCase, GetUserQueueStatusUseCase } from "../../application";
+import type { TelegramReplyRefsRepository, TelegramUsersRepository } from "../repositories";
 
 export interface TelegramHandlersDeps {
   bot: Telegraf;
-  enqueueDownload: EnqueueDownloadFn;
+  channelId: string;
+  enqueueDownload: EnqueueDownloadUseCase;
   replyRefs: TelegramReplyRefsRepository;
-  getUserQueueStatus: GetUserQueueStatusFn;
+  getUserQueueStatus: GetUserQueueStatusUseCase;
   users: TelegramUsersRepository;
 }
 
-async function isChannelAdmin(bot: Telegraf, userId: number): Promise<boolean> {
+async function isChannelAdmin(bot: Telegraf, channelId: string, userId: number): Promise<boolean> {
   try {
-    const member = await bot.telegram.getChatMember(config.channelId, userId);
+    const member = await bot.telegram.getChatMember(channelId, userId);
     return member.status === "administrator" || member.status === "creator";
   } catch (err) {
     logger.bot.warn(`admin check failed for user ${userId}:`, err);
@@ -40,7 +38,7 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
   });
 
   bot.command("status", async (ctx) => {
-    const counts = await deps.getUserQueueStatus(ctx.from.id);
+    const counts = await deps.getUserQueueStatus.execute(ctx.from.id);
     const entries = Object.entries(counts);
 
     if (entries.length === 0) {
@@ -52,7 +50,7 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
   });
 
   bot.command("listen_channel", async (ctx) => {
-    if (!(await isChannelAdmin(bot, ctx.from.id))) {
+    if (!(await isChannelAdmin(bot, deps.channelId, ctx.from.id))) {
       await ctx.reply(t("channel.admin_only"));
       return;
     }
@@ -61,7 +59,7 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
   });
 
   bot.command("handle_channel_history", async (ctx) => {
-    if (!(await isChannelAdmin(bot, ctx.from.id))) {
+    if (!(await isChannelAdmin(bot, deps.channelId, ctx.from.id))) {
       await ctx.reply(t("channel.admin_only"));
       return;
     }
@@ -80,7 +78,7 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
     let queued = 0;
     let duplicates = 0;
     for (const url of urls) {
-      const result = await deps.enqueueDownload({ url, userId: ctx.from.id });
+      const result = await deps.enqueueDownload.execute({ url, userId: ctx.from.id });
       if (result.status === "duplicate") {
         duplicates++;
         continue;
@@ -122,9 +120,9 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
     // Channel posts have no `.from` in the Bot API (only regular chat messages do) — use
     // the channel's own id as a placeholder; what actually matters for delivery is the
     // reply-ref (chatId=channel, messageId=post) saved below.
-    const userId = Number(config.channelId);
+    const userId = Number(deps.channelId);
     for (const url of urls) {
-      const result = await deps.enqueueDownload({ url, userId });
+      const result = await deps.enqueueDownload.execute({ url, userId });
       if (result.status === "duplicate") continue;
       await deps.replyRefs.save(result.jobId, ctx.chat.id, post.message_id);
     }

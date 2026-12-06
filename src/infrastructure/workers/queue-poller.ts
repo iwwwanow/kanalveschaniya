@@ -1,14 +1,19 @@
 import { logger } from "../../logger";
-import { config } from "../../config";
-import type { QueueItem, QueueRepository } from "../../domain/queue";
-import type { DownloadJobFn } from "../../application/download-job";
-import type { DeliverJobFn } from "../../application/deliver-job";
-import type { WorkerLog } from "../../application/worker-log";
+import type {
+  DeliverJobUseCase,
+  DownloadJobUseCase,
+  QueueItem,
+  QueueRepository,
+  WorkerLog,
+} from "../../application";
 
 export interface QueuePollerDeps {
   queue: QueueRepository;
-  downloadJob: DownloadJobFn;
-  deliverJob: DeliverJobFn;
+  downloadJob: DownloadJobUseCase;
+  deliverJob: DeliverJobUseCase;
+  workerConcurrency: number;
+  deliverConcurrency: number;
+  workerIntervalMs: number;
 }
 
 type JobFn = (job: QueueItem, log: WorkerLog) => Promise<void>;
@@ -19,21 +24,21 @@ type JobFn = (job: QueueItem, log: WorkerLog) => Promise<void>;
 export function startQueuePollers(deps: QueuePollerDeps): void {
   let workerId = 0;
   const start = (count: number, claim: () => Promise<QueueItem | null>, run: JobFn) => {
-    for (let i = 0; i < count; i++) runWorker(++workerId, claim, run);
+    for (let i = 0; i < count; i++) runWorker(deps, ++workerId, claim, run);
   };
 
-  start(config.workerConcurrency, () => deps.queue.claim(), deps.downloadJob);
-  start(config.deliverConcurrency, () => deps.queue.claimForDelivery(), deps.deliverJob);
-  logger.info(`${config.workerConcurrency} download + ${config.deliverConcurrency} delivery workers started`);
+  start(deps.workerConcurrency, () => deps.queue.claim(), (job, log) => deps.downloadJob.execute(job, log));
+  start(deps.deliverConcurrency, () => deps.queue.claimForDelivery(), (job, log) => deps.deliverJob.execute(job, log));
+  logger.info(`${deps.workerConcurrency} download + ${deps.deliverConcurrency} delivery workers started`);
 }
 
-async function runWorker(workerId: number, claim: () => Promise<QueueItem | null>, run: JobFn) {
+async function runWorker(deps: QueuePollerDeps, workerId: number, claim: () => Promise<QueueItem | null>, run: JobFn) {
   const log: WorkerLog = logger.worker(workerId);
   log.info("started");
 
   while (true) {
     try {
-      await workerLoop(claim, run, log);
+      await workerLoop(deps, claim, run, log);
     } catch (err) {
       log.error("unexpected crash, restarting in 5s:", err);
       await Bun.sleep(5_000);
@@ -41,19 +46,24 @@ async function runWorker(workerId: number, claim: () => Promise<QueueItem | null
   }
 }
 
-async function workerLoop(claim: () => Promise<QueueItem | null>, run: JobFn, log: WorkerLog) {
+async function workerLoop(
+  deps: QueuePollerDeps,
+  claim: () => Promise<QueueItem | null>,
+  run: JobFn,
+  log: WorkerLog,
+) {
   while (true) {
     const job = await claim();
 
     if (!job) {
-      await Bun.sleep(config.workerIntervalMs);
+      await Bun.sleep(deps.workerIntervalMs);
       continue;
     }
 
     log.info(`job ${job.id} | ${job.url}`);
-    // run() never throws — it owns the job's full retry/failure lifecycle for its stage
-    // (application/download-job.ts, deliver-job.ts). This loop only claims and dispatches, no
-    // direct Telegraf calls (audit finding #3).
+    // execute() never throws — the use case owns the job's full retry/failure lifecycle for its
+    // stage (download-job.use-case.ts, deliver-job.use-case.ts). This loop only claims and
+    // dispatches, no direct Telegraf calls.
     await run(job, log);
   }
 }

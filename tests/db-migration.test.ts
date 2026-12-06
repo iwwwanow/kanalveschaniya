@@ -1,12 +1,14 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { join } from "path";
-import { openAppDb } from "../src/infrastructure/db/app-db";
-import { openTelegramDb } from "../src/infrastructure/db/telegram-db";
-import { createQueueRepository } from "../src/infrastructure/repository/queue-repository";
-import { createResourceRepository } from "../src/infrastructure/repository/resource-repository";
-import { createTelegramResourceRefsRepository } from "../src/infrastructure/repository/telegram-resource-refs";
-import { tmpDir } from "./helpers";
+import {
+  openAppDb,
+  openTelegramDb,
+  SqliteQueueRepository,
+  SqliteResourceRepository,
+  SqliteTelegramResourceRefsRepository,
+} from "../src/infrastructure";
+import { tmpDir } from "./harness";
 
 // Databases as they were before the Track -> Resource rename (track_id / telegram_track_refs), built with raw SQL.
 function legacyFixture(): string {
@@ -56,9 +58,9 @@ describe("track_id -> resource_id conversion", () => {
       expect(tables(tg)).toContain("telegram_resource_refs");
       expect(tables(tg)).not.toContain("telegram_track_refs"); // no ghost table left after a restart
 
-      expect((await createQueueRepository(app).findPendingByResourceId("sc-1"))?.url).toBe("http://a");
-      expect((await createResourceRepository(app).findByResourceId("sc-1"))?.title).toBe("Title A");
-      expect((await createTelegramResourceRefsRepository(tg).get("sc-1"))?.channelMessageId).toBe(555);
+      expect((await new SqliteQueueRepository(app).findPendingByResourceId("sc-1"))?.url).toBe("http://a");
+      expect((await new SqliteResourceRepository(app).findByResourceId("sc-1"))?.title).toBe("Title A");
+      expect((await new SqliteTelegramResourceRefsRepository(tg).get("sc-1"))?.channelMessageId).toBe(555);
       expect(tg.query<{ c: number }, []>("SELECT COUNT(*) c FROM users").get()!.c).toBe(1);
       expect(tg.query<{ c: number }, []>("SELECT COUNT(*) c FROM telegram_reply_refs").get()!.c).toBe(1);
 
@@ -75,11 +77,11 @@ describe("track_id -> resource_id conversion", () => {
     const dir = tmpDir("kv-fresh-");
     const app = openAppDb(dir);
     const tg = openTelegramDb(dir);
-    const queue = createQueueRepository(app);
+    const queue = new SqliteQueueRepository(app);
 
     const id = await queue.enqueue({ url: "http://n", userId: 1, resourceId: "n-1" });
-    await createResourceRepository(app).save({ resourceId: "n-1", url: "http://n", title: "N", duration: 5 });
-    await createTelegramResourceRefsRepository(tg).save("n-1", 42);
+    await new SqliteResourceRepository(app).save({ resourceId: "n-1", url: "http://n", title: "N", duration: 5 });
+    await new SqliteTelegramResourceRefsRepository(tg).save("n-1", 42);
 
     expect((await queue.findPendingByResourceId("n-1"))?.id).toBe(id);
     expect(columns(app, "queue")).not.toContain("track_id");
