@@ -1,7 +1,6 @@
 import type { Telegraf } from "telegraf";
 import { basename } from "path";
-import type { Resource, ResourceCachePort, ResourceRepository, TelegramReplyRefsRepository } from "../../application";
-import { logger } from "../../logger";
+import type { Logger, Resource, ResourceCachePort, ResourceRepository, TelegramReplyRefsRepository } from "../../application";
 import type { TelegramResourceRefsStore } from "../repositories";
 import { sendMedia as defaultSendMedia } from "./shared";
 
@@ -12,6 +11,7 @@ export interface TelegramChannelCacheAdapterConfig {
   resource: ResourceRepository;
   resourceRefs: TelegramResourceRefsStore;
   replyRefs: TelegramReplyRefsRepository;
+  logger: Logger;
   // Injectable for tests; the real upload by default.
   sendMedia?: typeof defaultSendMedia;
 }
@@ -79,7 +79,7 @@ export class TelegramChannelCacheAdapter implements ResourceCachePort {
       if (!ref || ref.messageId == null || String(ref.chatId) === this.config.channelId) return;
       await this.config.bot.telegram.forwardMessage(this.config.channelId, ref.chatId, ref.messageId);
     } catch (err) {
-      logger.warn(`job ${jobId} | forwarding the original message to the channel failed:`, err);
+      this.config.logger.warn(`job ${jobId} | forwarding the original message to the channel failed:`, err);
     }
   }
 }

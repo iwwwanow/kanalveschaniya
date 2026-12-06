@@ -1,5 +1,5 @@
 import { Telegraf, TelegramError } from "telegraf";
-import { logger } from "../logger";
+import type { Logger } from "../application";
 import { registerHandlers, type TelegramHandlersDeps } from "./telegram-handlers";
 
 // Incoming adapter: the bot calls use cases, the queue/use cases know nothing about Telegraf.
@@ -11,7 +11,7 @@ export function setupBot(bot: Telegraf, deps: TelegramHandlersDeps): Telegraf {
   // polling loop over one failed reply (a user who blocked the bot, a deleted chat). A handler
   // error is logged and the update dropped; the queue keeps its own retry/failure lifecycle.
   bot.catch((err, ctx) => {
-    logger.bot.error(`handler error on update ${ctx.update.update_id}:`, err);
+    deps.logger.error(`handler error on update ${ctx.update.update_id}:`, err);
   });
   return bot;
 }
@@ -29,7 +29,7 @@ const RELAUNCH_DELAY_MS = 5_000;
 // fetch, whose network errors are plain `Error` with `code: "ECONNRESET"` — so the error escaped
 // the loop, out of the un-awaited bot.launch(), and became a fatal unhandled rejection.
 // Kubernetes restarted the pod each time; here polling is restarted in-process instead.
-export function startBot(bot: Telegraf): BotRunner {
+export function startBot(bot: Telegraf, logger: Logger): BotRunner {
   let stopping = false;
 
   void (async () => {
@@ -43,10 +43,10 @@ export function startBot(bot: Telegraf): BotRunner {
         // is the visible signal. Everything else (resets, timeouts, 5xx, 409 during a rollout)
         // is transient — log it and poll again.
         if (err instanceof TelegramError && err.code === 401) {
-          logger.bot.error("unauthorized — check BOT_TOKEN:", err);
+          logger.error("unauthorized — check BOT_TOKEN:", err);
           process.exit(1);
         }
-        logger.bot.warn(`polling failed, restarting in ${RELAUNCH_DELAY_MS / 1000}s:`, err);
+        logger.warn(`polling failed, restarting in ${RELAUNCH_DELAY_MS / 1000}s:`, err);
         await Bun.sleep(RELAUNCH_DELAY_MS);
       }
     }

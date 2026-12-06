@@ -1,5 +1,5 @@
 import { BlockReason, MAX_RETRIES, QueueStatus, backoffSeconds, type QueueItem } from "../../domain";
-import type { ClockPort, NotifierPort, StagedFilePort, WorkerLog } from "../ports";
+import type { ClockPort, NotifierPort, StagedFilePort, Logger } from "../ports";
 import type { QueueRepository } from "../repositories";
 
 export interface RecoverStuckJobsDeps {
@@ -18,7 +18,7 @@ export interface RecoverStuckJobsDeps {
 export class RecoverStuckJobsUseCase {
   constructor(private readonly deps: RecoverStuckJobsDeps) {}
 
-  async execute(log: WorkerLog): Promise<void> {
+  async execute(log: Logger): Promise<void> {
     for (const job of await this.deps.queue.findStuckProcessing()) {
       const retries = job.retries + 1;
       if (retries >= MAX_RETRIES) {
@@ -43,7 +43,7 @@ export class RecoverStuckJobsUseCase {
     }
   }
 
-  private async giveUp(job: QueueItem, attempts: number, counters: Partial<QueueItem>, log: WorkerLog): Promise<void> {
+  private async giveUp(job: QueueItem, attempts: number, counters: Partial<QueueItem>, log: Logger): Promise<void> {
     const error = `the process crashed while handling this job ${attempts} time(s) — giving up`;
     await this.deps.queue.updateStatus(job.id, QueueStatus.Failed, {
       ...counters,

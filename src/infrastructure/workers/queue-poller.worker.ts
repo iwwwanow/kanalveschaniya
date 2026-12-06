@@ -1,10 +1,9 @@
-import { logger } from "../../logger";
 import type {
   DeliverJobUseCase,
   DownloadJobUseCase,
+  Logger,
   QueueItem,
   QueueRepository,
-  WorkerLog,
 } from "../../application";
 
 export interface QueuePollerDeps {
@@ -14,9 +13,10 @@ export interface QueuePollerDeps {
   workerConcurrency: number;
   deliverConcurrency: number;
   workerIntervalMs: number;
+  logger: Logger;
 }
 
-type JobFn = (job: QueueItem, log: WorkerLog) => Promise<void>;
+type JobFn = (job: QueueItem, log: Logger) => Promise<void>;
 
 // Two independent pools over the same queue: downloaders claim `pending` jobs, deliverers claim
 // `downloaded` ones (the file is already on disk), so delivery retries never wait for — or repeat —
@@ -29,11 +29,11 @@ export function startQueuePollers(deps: QueuePollerDeps): void {
 
   start(deps.workerConcurrency, () => deps.queue.claim(), (job, log) => deps.downloadJob.execute(job, log));
   start(deps.deliverConcurrency, () => deps.queue.claimForDelivery(), (job, log) => deps.deliverJob.execute(job, log));
-  logger.info(`${deps.workerConcurrency} download + ${deps.deliverConcurrency} delivery workers started`);
+  deps.logger.info(`${deps.workerConcurrency} download + ${deps.deliverConcurrency} delivery workers started`);
 }
 
 async function runWorker(deps: QueuePollerDeps, workerId: number, claim: () => Promise<QueueItem | null>, run: JobFn) {
-  const log: WorkerLog = logger.worker(workerId);
+  const log = deps.logger.child(`worker #${workerId}`);
   log.info("started");
 
   while (true) {
@@ -50,7 +50,7 @@ async function workerLoop(
   deps: QueuePollerDeps,
   claim: () => Promise<QueueItem | null>,
   run: JobFn,
-  log: WorkerLog,
+  log: Logger,
 ) {
   while (true) {
     const job = await claim();

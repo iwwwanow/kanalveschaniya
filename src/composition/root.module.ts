@@ -1,6 +1,7 @@
 import { Telegraf } from "telegraf";
 import type { AppConfig } from "../config";
 import { assertTextsValid } from "../application";
+import { registerPattern, registerSecret, TELEGRAM_TOKEN_PATTERN, telegramTokenReplacement } from "../infrastructure";
 import { buildApplication, type ApplicationModule } from "./application.module";
 import { buildInfrastructure, type InfrastructureModule } from "./infrastructure.module";
 import { buildPresentation, type PresentationModule } from "./presentation.module";
@@ -14,6 +15,10 @@ export interface App {
 }
 
 export function composeApp(config: AppConfig): App {
+  // Before anything can log: the token must never reach stdout/stderr or the databases.
+  registerSecret(config.botToken);
+  registerPattern(TELEGRAM_TOKEN_PATTERN, telegramTokenReplacement);
+
   // Fail on boot (not mid-reply) if ru.localization.json was edited into an invalid state.
   assertTextsValid();
 

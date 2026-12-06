@@ -117,3 +117,7 @@
 - `redact.ts` слит в `logger.ts` (`registerSecret` / `redact` / `describeError`), `redact.test.ts` →
   `logger.test.ts`.
 - Проверки: `bun run typecheck` зелёный, `bun test` — 79 pass / 0 fail, все три `.d2` компилируются.
+- Логгер: порт `application/ports/logger.port.ts`, реализация `infrastructure/adapters/console-logger.adapter.ts`,
+  `WorkerLog` слит в `Logger`. Redaction переехала в infrastructure и применяется на записи — адаптер логгера
+  маскирует строки, `sqlite-error-log`/`sqlite-queue` — сохраняемый текст ошибки; `application` о секретах не знает.
+  Тесты: `redact.helper.test.ts`, `console-logger.adapter.test.ts`, тест репозитория («секрет не доходит до БД»).

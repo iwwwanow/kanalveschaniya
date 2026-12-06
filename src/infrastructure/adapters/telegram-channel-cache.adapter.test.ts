@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Resource } from "../../application";
 import { TelegramChannelCacheAdapter } from "./telegram-channel-cache.adapter";
+import { noopLog } from "../../../tests/harness";
 
 const CHANNEL = "-1001234567890";
 const resource: Resource = { resourceId: "r1", url: "http://x/r1", title: "T", duration: 10 };
@@ -18,6 +19,7 @@ function setup(replyRef: { chatId: number; messageId: number | null } | null, op
     } as any,
     botToken: "test-token",
     channelId: CHANNEL,
+    logger: noopLog,
     resource: { findByResourceId: async () => null, save: async () => void events.push("resource.save") },
     resourceRefs: { get: async () => null, save: async () => void events.push("refs.save") } as any,
     replyRefs: { get: async () => (replyRef ? { jobId: 1, ...replyRef } : null), save: async () => {} },

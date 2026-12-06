@@ -1,10 +1,10 @@
 import type { Telegraf } from "telegraf";
 import { message, channelPost } from "telegraf/filters";
-import { logger } from "../logger";
 import { extractUrls } from "./utils/extract-url.util";
 import { t } from "../application";
 import type {
   EnqueueDownloadUseCase,
+  Logger,
   GetUserQueueStatusUseCase,
   TelegramReplyRefsRepository,
   TelegramUsersRepository,
@@ -17,14 +17,15 @@ export interface TelegramHandlersDeps {
   replyRefs: TelegramReplyRefsRepository;
   getUserQueueStatus: GetUserQueueStatusUseCase;
   users: TelegramUsersRepository;
+  logger: Logger;
 }
 
-async function isChannelAdmin(bot: Telegraf, channelId: string, userId: number): Promise<boolean> {
+async function isChannelAdmin(bot: Telegraf, channelId: string, userId: number, logger: Logger): Promise<boolean> {
   try {
     const member = await bot.telegram.getChatMember(channelId, userId);
     return member.status === "administrator" || member.status === "creator";
   } catch (err) {
-    logger.bot.warn(`admin check failed for user ${userId}:`, err);
+    logger.warn(`admin check failed for user ${userId}:`, err);
     return false;
   }
 }
@@ -54,7 +55,7 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
   });
 
   bot.command("listen_channel", async (ctx) => {
-    if (!(await isChannelAdmin(bot, deps.channelId, ctx.from.id))) {
+    if (!(await isChannelAdmin(bot, deps.channelId, ctx.from.id, deps.logger))) {
       await ctx.reply(t("channel.admin_only"));
       return;
     }
@@ -63,7 +64,7 @@ export function registerHandlers(deps: TelegramHandlersDeps) {
   });
 
   bot.command("handle_channel_history", async (ctx) => {
-    if (!(await isChannelAdmin(bot, deps.channelId, ctx.from.id))) {
+    if (!(await isChannelAdmin(bot, deps.channelId, ctx.from.id, deps.logger))) {
       await ctx.reply(t("channel.admin_only"));
       return;
     }

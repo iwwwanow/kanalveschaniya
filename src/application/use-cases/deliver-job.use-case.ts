@@ -1,5 +1,5 @@
 import { MAX_RETRIES, QueueStatus, backoffSeconds, type QueueItem, type Resource } from "../../domain";
-import type { ClockPort, NotifierPort, ResourceCachePort, StagedFilePort, WorkerLog } from "../ports";
+import type { ClockPort, NotifierPort, ResourceCachePort, StagedFilePort, Logger } from "../ports";
 import type { ErrorLogRepository, QueueRepository, ResourceRepository } from "../repositories";
 import { errorMessage } from "../shared";
 
@@ -19,7 +19,7 @@ export interface DeliverJobDeps {
 export class DeliverJobUseCase {
   constructor(private readonly deps: DeliverJobDeps) {}
 
-  async execute(job: QueueItem, log: WorkerLog): Promise<void> {
+  async execute(job: QueueItem, log: Logger): Promise<void> {
     const filePath = job.filePath;
     try {
       const resource = job.resourceId ? await this.deps.resources.findByResourceId(job.resourceId) : null;
@@ -62,7 +62,7 @@ export class DeliverJobUseCase {
   }
 
   // Throws with every backend's failure joined, after trying all of them.
-  private async deliver(job: QueueItem, resource: Resource, filePath: string, log: WorkerLog): Promise<void> {
+  private async deliver(job: QueueItem, resource: Resource, filePath: string, log: Logger): Promise<void> {
     const errors: string[] = [];
 
     for (const store of this.deps.caches) {
@@ -102,7 +102,7 @@ export class DeliverJobUseCase {
 
   // The staged file is gone (a pod restart clears the temp dir) — back to the download stage,
   // which spends one of its attempts so a file that keeps vanishing can't loop forever.
-  private async requeueForDownload(job: QueueItem, log: WorkerLog): Promise<void> {
+  private async requeueForDownload(job: QueueItem, log: Logger): Promise<void> {
     const error = "the staged download is gone (temp dir cleared?) — downloading again";
     await this.deps.errorLog.add(job.id, job.url, error);
     if (job.retries >= MAX_RETRIES) {

@@ -5,6 +5,7 @@ import type {
   ClockPort,
   DownloaderPort,
   ErrorLogRepository,
+  Logger,
   NotifierPort,
   QueueRepository,
   ResourceArchivePort,
@@ -15,6 +16,7 @@ import type {
   TelegramUsersRepository,
 } from "../application";
 import {
+  ConsoleLoggerAdapter,
   FsCacheAdapter,
   SqliteErrorLogRepository,
   SqliteQueueRepository,
@@ -43,6 +45,7 @@ export interface InfrastructureModule {
   replyRefs: TelegramReplyRefsRepository;
   resourceRefs: TelegramResourceRefsStore;
   users: TelegramUsersRepository;
+  logger: Logger;
   downloader: DownloaderPort;
   notifier: NotifierPort;
   caches: ResourceCachePort[];
@@ -53,6 +56,8 @@ export interface InfrastructureModule {
 
 export function buildInfrastructure(config: AppConfig, bot: Telegraf): InfrastructureModule {
   mkdirSync(config.dataDir, { recursive: true });
+
+  const logger = new ConsoleLoggerAdapter();
 
   const appDb = openAppDb(config.dataDir);
   const telegramDb = openTelegramDb(config.dataDir);
@@ -82,6 +87,7 @@ export function buildInfrastructure(config: AppConfig, bot: Telegraf): Infrastru
         resource: resources,
         resourceRefs,
         replyRefs,
+        logger,
       }),
     );
   }
@@ -96,6 +102,7 @@ export function buildInfrastructure(config: AppConfig, bot: Telegraf): Infrastru
     replyRefs,
     resourceRefs,
     users,
+    logger,
     downloader: new YtDlpAdapter(config),
     notifier,
     caches,

@@ -18,11 +18,19 @@ import type {
   Resource,
   ResourceArchivePort,
   ResourceCachePort,
-  WorkerLog,
+  Logger,
 } from "../src/application";
 
 export const MB = 1024 * 1024;
-export const noopLog: WorkerLog = { info() {}, warn() {}, error() {} };
+export const noopLog: Logger = {
+  info() {},
+  warn() {},
+  error() {},
+  debug() {},
+  child() {
+    return noopLog;
+  },
+};
 export const resource: Resource = { resourceId: "r1", url: "http://x/r1", title: "T", duration: 10 };
 
 export function tmpDir(prefix = "kv-test-"): string {

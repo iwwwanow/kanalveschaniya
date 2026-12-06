@@ -48,7 +48,7 @@ src/
 ├── domain/               # no dependencies: Resource, QueueItem/QueueStatus, BlockReason, backoff
 ├── application/
 │   ├── ports/            # outbound contracts: downloader, notifier, resource stores/delivery,
-│   │                     # staged file, clock, worker log
+│   │                     # staged file, clock, logger
 │   ├── repositories/     # domain state contracts: queue, resource, error log; telegram reply-refs
 │   │                     # and users (needed by both presentation and the outgoing adapters)
 │   ├── use-cases/        # one class per scenario, single public execute()
@@ -57,8 +57,8 @@ src/
 │   └── index.ts          # layer barrel
 ├── infrastructure/
 │   ├── adapters/         # yt-dlp, telegram-notifier, telegram-channel-cache, fs-cache,
-│   │                     # staged-file, system-clock (outbound); shared/telegram-send-media.helper.ts
-│   │                     # is a shared helper of two adapters, implements no port
+│   │                     # staged-file, system-clock, console-logger (outbound);
+│   │                     # shared/ holds helpers that implement no port
 │   ├── repositories/     # sqlite implementations; telegram-resource-refs.store.ts stays here —
 │   │                     # it is the channel cache's own store, nobody outside that adapter sees it
 │   ├── db/               # app.db.ts / telegram.db.ts, schema/*.schema.ts, utils/schema.util.ts
@@ -69,8 +69,7 @@ src/
 ├── composition/          # infrastructure.module.ts → application.module.ts →
 │                         # presentation.module.ts, root.module.ts (composeApp), index.ts
 ├── config.ts             # the only process.env reader: zod schema → AppConfig
-├── logger.ts             # the only logger + redaction (registerSecret/redact/describeError)
-└── main.ts               # loadConfig → registerSecret → composeApp → lifecycle (workers, health, bot, signals)
+└── main.ts               # loadConfig → composeApp → lifecycle (workers, health, bot, signals)
 ```
 
 Composition modules pick the concrete implementations and are the only place that constructs them
@@ -124,7 +123,7 @@ The `queue.error` field only keeps the last error.
 
 - Two pools started by `startQueuePollers`: `WORKER_CONCURRENCY` download workers (default 3, claim `pending`) and
   `DELIVER_CONCURRENCY` delivery workers (default 1, claim `downloaded`)
-- Each worker has its own colored logger (worker #1 = cyan, #2 = magenta, #3 = yellow, then repeating)
+- Each worker gets its own log tag (`worker #N`), colored by tag
 - Double `while(true)`: outer catches unexpected crashes and restarts after 5s, inner is the job loop
 - Retry logic: max 3 attempts per stage, exponential backoff between retries
 - Permanent failures (no retry): HTTP 404, geo restriction, DRM, over 50MB — the job goes to `failed`, the
@@ -136,11 +135,17 @@ Every Bot API url contains the token, and Bun's fetch errors keep the full url i
 raw error print leaks it (it happened on 2026-09-23 — see `docs/diary/2026-09-26_token-in-logs-and-polling-crash.md`).
 Therefore:
 
-- `logger.*` pushes every argument through `redact()` (`src/logger.ts`, next to the logger on purpose) — the
-  token pattern plus the exact token registered by `registerSecret(config.botToken)` in `main.ts`. `errorMessage()` (`application/shared/error-message.util.ts`)
-  redacts too, since it is persisted in `error_log` / `queue.error`.
-- `main.ts` installs `unhandledRejection` / `uncaughtException` handlers so nothing is printed by Bun's own
-  (unredacted) handler. A rejection is logged and survived; an uncaught exception is logged and exits 1.
+- The logger is a port (`application/ports/logger.port.ts`) with one implementation,
+  `infrastructure/adapters/console-logger.adapter.ts`. Layers receive it through the constructor or as an
+  `execute()` parameter (`Logger`, `child(tag)`), never by importing a global module.
+- Redaction happens where text is written, not where it is produced: the logger masks every line, the sqlite
+  repositories mask the error text they persist (`queue.error`, `error_log.error`). `application` knows nothing
+  about secrets; `errorMessage()` only formats. The registry and the shapes live in
+  `infrastructure/adapters/shared/redact.helper.ts` and `telegram-token.helper.ts`, registered by
+  `composeApp()` before the first line is written.
+- `main.ts` installs `unhandledRejection` / `uncaughtException` handlers (after `composeApp`, which owns the
+  logger) so nothing is printed by Bun's own (unredacted) handler. A rejection is logged and survived; an
+  uncaught exception is logged and exits 1.
 - Never `console.log` an error object directly — use the logger.
 - `startBot` (`presentation/telegram-bot.ts`) restarts long polling in-process: telegraf only retries
   getUpdates errors named `FetchError`, and Bun's native fetch (which also shims `node-fetch`) throws plain

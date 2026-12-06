@@ -1,7 +1,6 @@
-import { redact } from "../../logger";
-
-// Redacted: this string is persisted (error_log, queue.error) and can end up in a reply to the
-// user, so a token that leaked into an error message must not survive here either.
+// One-line message for the storage and the log. Redaction is not done here: the repositories mask
+// the text they persist and the logger masks the lines it writes, so application never knows about
+// secrets (see infrastructure/adapters/shared/redact.helper.ts).
 export function errorMessage(err: unknown): string {
-  return redact(err instanceof Error ? err.message : String(err));
+  return err instanceof Error ? err.message : String(err);
 }

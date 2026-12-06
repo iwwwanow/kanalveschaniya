@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BlockReason, QueueStatus } from "../src/domain";
 import {
   openTelegramDb,
+  registerSecret,
   SqliteErrorLogRepository,
   SqliteQueueRepository,
   SqliteResourceRepository,
@@ -125,6 +126,22 @@ describe("resource / error log repositories", () => {
     await repo.add(1, "http://a", "first");
     await repo.add(1, "http://a", "second");
     expect(db.query<{ c: number }, []>("SELECT COUNT(*) c FROM error_log").get()!.c).toBe(2);
+  });
+
+  test("redaction: a registered secret never reaches error_log or queue.error", async () => {
+    const { db } = newAppDb();
+    const secret = "repo-test-secret-0123456789";
+    registerSecret(secret);
+
+    await new SqliteErrorLogRepository(db).add(1, "http://a", `boom ${secret}`);
+    expect(db.query<{ error: string }, []>("SELECT error FROM error_log").get()!.error).toBe("boom [REDACTED]");
+
+    const queue = new SqliteQueueRepository(db);
+    const id = await queue.enqueue({ url: "http://b", userId: 1 });
+    await queue.updateStatus(id, QueueStatus.Failed, { error: `token ${secret}` });
+    expect(db.query<{ error: string }, [number]>("SELECT error FROM queue WHERE id = ?").get(id)!.error).toBe(
+      "token [REDACTED]",
+    );
   });
 });
 

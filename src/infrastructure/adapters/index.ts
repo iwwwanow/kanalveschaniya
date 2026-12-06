@@ -1,3 +1,4 @@
+export { ConsoleLoggerAdapter, describeError } from "./console-logger.adapter";
 export { FsCacheAdapter, type FsCacheAdapterConfig } from "./fs-cache.adapter";
 export { StagedFileAdapter } from "./staged-file.adapter";
 export { SystemClockAdapter } from "./system-clock.adapter";

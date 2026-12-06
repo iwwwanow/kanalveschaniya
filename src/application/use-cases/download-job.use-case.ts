@@ -7,7 +7,7 @@ import type {
   ResourceArchivePort,
   ResourceCachePort,
   StagedFilePort,
-  WorkerLog,
+  Logger,
 } from "../ports";
 import type { ErrorLogRepository, QueueRepository, ResourceRepository } from "../repositories";
 import { errorMessage } from "../shared";
@@ -41,7 +41,7 @@ export interface DownloadJobDeps {
 export class DownloadJobUseCase {
   constructor(private readonly deps: DownloadJobDeps) {}
 
-  async execute(job: QueueItem, log: WorkerLog): Promise<void> {
+  async execute(job: QueueItem, log: Logger): Promise<void> {
     try {
       const finalized = await this.runJob(job, log);
       if (!finalized) {
@@ -77,7 +77,7 @@ export class DownloadJobUseCase {
 
   // Returns true when the job's terminal status has already been written (permanent
   // failure) — in that case the caller must NOT also mark it 'done'.
-  private async runJob(job: QueueItem, log: WorkerLog): Promise<boolean> {
+  private async runJob(job: QueueItem, log: Logger): Promise<boolean> {
     let resourceId = job.resourceId;
     let url = job.url;
 
@@ -178,7 +178,7 @@ export class DownloadJobUseCase {
 
   // Ресурс уже есть у нас — отдать его пользователю без скачивания: сначала из cache
   // (deliver), затем из архива (файл с диска через NotifierPort). Файл архива не удаляем.
-  private async deliverExisting(job: QueueItem, resourceId: string, log: WorkerLog): Promise<boolean> {
+  private async deliverExisting(job: QueueItem, resourceId: string, log: Logger): Promise<boolean> {
     const hit = await this.findDeliverable(resourceId);
     if (hit) {
       log.info(`job ${job.id} | cache hit | resource_id=${resourceId}`);
@@ -195,7 +195,7 @@ export class DownloadJobUseCase {
     return false;
   }
 
-  private async handlePlaylist(job: QueueItem, entries: Resource[], log: WorkerLog): Promise<void> {
+  private async handlePlaylist(job: QueueItem, entries: Resource[], log: Logger): Promise<void> {
     let cached = 0;
     let queued = 0;
 
@@ -230,7 +230,7 @@ export class DownloadJobUseCase {
   private async failJob(
     job: QueueItem,
     result: Extract<DownloadResult, { ok: false }>,
-    log: WorkerLog,
+    log: Logger,
   ): Promise<void> {
     log.error(`job ${job.id} | permanent failure | blockReason=${result.blockReason ?? "-"} | ${result.error.split("\n")[0]}`);
     await this.recordError(job.id, job.url, result.error);

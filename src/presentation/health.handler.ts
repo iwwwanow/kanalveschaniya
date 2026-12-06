@@ -1,4 +1,4 @@
-import { logger } from "../logger";
+import type { Logger } from "../application";
 
 // Incident 2026-08-26/27: the bot process hung (event loop stalled under host
 // I/O pressure) without crashing, so k8s never restarted it — only a full
@@ -8,7 +8,7 @@ import { logger } from "../logger";
 const STALE_AFTER_MS = 30_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
-export function startHealthServer(port: number): void {
+export function startHealthServer(port: number, logger: Logger): void {
   let lastHeartbeat = Date.now();
   setInterval(() => {
     lastHeartbeat = Date.now();

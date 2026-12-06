@@ -26,6 +26,7 @@ export function buildPresentation(
     replyRefs: infra.replyRefs,
     getUserQueueStatus: application.getUserQueueStatus,
     users: infra.users,
+    logger: infra.logger.child("bot"),
   });
 
   return {
@@ -37,8 +38,9 @@ export function buildPresentation(
         workerConcurrency: config.workerConcurrency,
         deliverConcurrency: config.deliverConcurrency,
         workerIntervalMs: config.workerIntervalMs,
+        logger: infra.logger,
       }),
-    startHealthServer: () => startHealthServer(config.healthPort),
-    startBot: () => startBot(bot),
+    startHealthServer: () => startHealthServer(config.healthPort, infra.logger),
+    startBot: () => startBot(bot, infra.logger.child("bot")),
   };
 }

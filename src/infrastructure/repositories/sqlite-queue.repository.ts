@@ -8,6 +8,7 @@ import {
   type QueueItem,
   type QueueRepository,
 } from "../../application";
+import { redact } from "../adapters/shared";
 import { queueTable } from "../db/schema/app.schema";
 
 type QueueRow = typeof queueTable.$inferSelect;
@@ -113,7 +114,7 @@ export class SqliteQueueRepository implements QueueRepository {
 
   async updateStatus(id: number, status: QueueStatus, patch?: Partial<QueueItem>): Promise<void> {
     const set: Partial<typeof queueTable.$inferInsert> = { status };
-    if (patch?.error !== undefined) set.error = patch.error;
+    if (patch?.error !== undefined) set.error = patch.error === null ? null : redact(patch.error);
     if (patch?.blockReason !== undefined) set.blockReason = patch.blockReason;
     if (patch?.retries !== undefined) set.retries = patch.retries;
     if (patch?.retryAfter !== undefined) set.retryAfter = patch.retryAfter;
