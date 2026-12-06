@@ -20,7 +20,7 @@ import {
   SqliteQueueRepository,
   SqliteResourceRepository,
   SqliteTelegramReplyRefsRepository,
-  SqliteTelegramResourceRefsRepository,
+  SqliteTelegramResourceRefsStore,
   SqliteTelegramUsersRepository,
   StagedFileAdapter,
   SystemClockAdapter,
@@ -29,7 +29,7 @@ import {
   YtDlpAdapter,
   openAppDb,
   openTelegramDb,
-  type TelegramResourceRefsRepository,
+  type TelegramResourceRefsStore,
 } from "../infrastructure";
 
 // The infrastructure module: every concrete adapter and repository. Nothing outside composition/
@@ -41,7 +41,7 @@ export interface InfrastructureModule {
   resources: ResourceRepository;
   errorLog: ErrorLogRepository;
   replyRefs: TelegramReplyRefsRepository;
-  resourceRefs: TelegramResourceRefsRepository;
+  resourceRefs: TelegramResourceRefsStore;
   users: TelegramUsersRepository;
   downloader: DownloaderPort;
   notifier: NotifierPort;
@@ -61,7 +61,7 @@ export function buildInfrastructure(config: AppConfig, bot: Telegraf): Infrastru
   const resources = new SqliteResourceRepository(appDb);
   const errorLog = new SqliteErrorLogRepository(appDb);
   const replyRefs = new SqliteTelegramReplyRefsRepository(telegramDb);
-  const resourceRefs = new SqliteTelegramResourceRefsRepository(telegramDb);
+  const resourceRefs = new SqliteTelegramResourceRefsStore(telegramDb);
   const users = new SqliteTelegramUsersRepository(telegramDb);
 
   const notifier = new TelegramNotifierAdapter({

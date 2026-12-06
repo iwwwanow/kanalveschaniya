@@ -3,19 +3,20 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { telegramResourceRefsTable } from "../db/schema/telegram.schema";
 
-// resource_id → где лежит уже закэшированный файл в канале. Backing store для
-// ResourceCachePort. Telegram-понятие, поэтому интерфейс живёт рядом с реализацией.
+// resource_id → where the cached file lives in the channel. Private store of
+// telegram-channel-cache: nobody outside that adapter uses it, so the contract stays in
+// infrastructure (arch-uc-05).
 export interface TelegramResourceRef {
   resourceId: string;
   channelMessageId: number;
 }
 
-export interface TelegramResourceRefsRepository {
+export interface TelegramResourceRefsStore {
   save(resourceId: string, channelMessageId: number): Promise<void>;
   get(resourceId: string): Promise<TelegramResourceRef | null>;
 }
 
-export class SqliteTelegramResourceRefsRepository implements TelegramResourceRefsRepository {
+export class SqliteTelegramResourceRefsStore implements TelegramResourceRefsStore {
   private readonly orm;
 
   constructor(db: Database) {

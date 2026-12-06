@@ -2,7 +2,7 @@ import type { Telegraf } from "telegraf";
 import { basename } from "path";
 import type { Resource, ResourceCachePort, ResourceRepository, TelegramReplyRefsRepository } from "../../application";
 import { logger } from "../../logger";
-import type { TelegramResourceRefsRepository } from "../repositories";
+import type { TelegramResourceRefsStore } from "../repositories";
 import { sendMedia as defaultSendMedia } from "./shared";
 
 export interface TelegramChannelCacheAdapterConfig {
@@ -10,7 +10,7 @@ export interface TelegramChannelCacheAdapterConfig {
   botToken: string;
   channelId: string;
   resource: ResourceRepository;
-  resourceRefs: TelegramResourceRefsRepository;
+  resourceRefs: TelegramResourceRefsStore;
   replyRefs: TelegramReplyRefsRepository;
   // Injectable for tests; the real upload by default.
   sendMedia?: typeof defaultSendMedia;

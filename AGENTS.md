@@ -59,12 +59,12 @@ src/
 │   ├── adapters/         # yt-dlp, telegram-notifier, telegram-channel-cache, fs-cache,
 │   │                     # staged-file, system-clock (outbound); shared/telegram-send-media.helper.ts
 │   │                     # is a shared helper of two adapters, implements no port
-│   ├── repositories/     # sqlite implementations; telegram-resource-refs stays here — it is the
-│   │                     # channel cache's own store, nobody outside that adapter sees it
+│   ├── repositories/     # sqlite implementations; telegram-resource-refs.store.ts stays here —
+│   │                     # it is the channel cache's own store, nobody outside that adapter sees it
 │   ├── db/               # app.db.ts / telegram.db.ts, schema/*.schema.ts, utils/schema.util.ts
 │   ├── workers/          # queue-poller.worker.ts: download and delivery pools
 │   └── index.ts          # layer barrel
-├── presentation/         # incoming adapters: telegram bot/handlers, health endpoint,
+├── presentation/         # client interfaces: telegram bot/handlers, health.handler.ts,
 │                         # utils/extract-url.util.ts
 ├── composition/          # infrastructure.module.ts → application.module.ts →
 │                         # presentation.module.ts, root.module.ts (composeApp), index.ts

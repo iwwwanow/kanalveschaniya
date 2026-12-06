@@ -6,7 +6,7 @@ import {
   openTelegramDb,
   SqliteQueueRepository,
   SqliteResourceRepository,
-  SqliteTelegramResourceRefsRepository,
+  SqliteTelegramResourceRefsStore,
 } from "../src/infrastructure";
 import { tmpDir } from "./harness";
 
@@ -60,7 +60,7 @@ describe("track_id -> resource_id conversion", () => {
 
       expect((await new SqliteQueueRepository(app).findPendingByResourceId("sc-1"))?.url).toBe("http://a");
       expect((await new SqliteResourceRepository(app).findByResourceId("sc-1"))?.title).toBe("Title A");
-      expect((await new SqliteTelegramResourceRefsRepository(tg).get("sc-1"))?.channelMessageId).toBe(555);
+      expect((await new SqliteTelegramResourceRefsStore(tg).get("sc-1"))?.channelMessageId).toBe(555);
       expect(tg.query<{ c: number }, []>("SELECT COUNT(*) c FROM users").get()!.c).toBe(1);
       expect(tg.query<{ c: number }, []>("SELECT COUNT(*) c FROM telegram_reply_refs").get()!.c).toBe(1);
 
@@ -81,7 +81,7 @@ describe("track_id -> resource_id conversion", () => {
 
     const id = await queue.enqueue({ url: "http://n", userId: 1, resourceId: "n-1" });
     await new SqliteResourceRepository(app).save({ resourceId: "n-1", url: "http://n", title: "N", duration: 5 });
-    await new SqliteTelegramResourceRefsRepository(tg).save("n-1", 42);
+    await new SqliteTelegramResourceRefsStore(tg).save("n-1", 42);
 
     expect((await queue.findPendingByResourceId("n-1"))?.id).toBe(id);
     expect(columns(app, "queue")).not.toContain("track_id");

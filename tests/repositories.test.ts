@@ -6,7 +6,7 @@ import {
   SqliteQueueRepository,
   SqliteResourceRepository,
   SqliteTelegramReplyRefsRepository,
-  SqliteTelegramResourceRefsRepository,
+  SqliteTelegramResourceRefsStore,
   SqliteTelegramUsersRepository,
 } from "../src/infrastructure";
 import { newAppDb, tmpDir } from "./harness";
@@ -140,7 +140,7 @@ describe("telegram repositories", () => {
   });
 
   test("resource refs: save replaces the channel message of the same resource", async () => {
-    const repo = new SqliteTelegramResourceRefsRepository(open());
+    const repo = new SqliteTelegramResourceRefsStore(open());
     await repo.save("r", 1);
     await repo.save("r", 2);
     expect(await repo.get("r")).toEqual({ resourceId: "r", channelMessageId: 2 });
