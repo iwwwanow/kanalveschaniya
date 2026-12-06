@@ -122,7 +122,8 @@ Drizzle (`feat(db)!`): схема БД несовместима с 2.x — **п�
 - тесты — unit рядом с кодом, интеграционные (реальная SQLite) в `tests/` + `tests/harness.ts`;
 - документация — плоский `docs/` (`planning.md`, `testing.md`), `docs/agents/` убран.
 
-Подробности и порядок — `docs/backlog/2026-12-06_playbook-refactor.md`.
+Подробности и порядок — `docs/backlog/2026-12-06_playbook-refactor.md`; как шло и подводные
+камни — `docs/diary/2026-12-06_playbook-refactor.md`.
 
 ## Задачи по приоритету
 
