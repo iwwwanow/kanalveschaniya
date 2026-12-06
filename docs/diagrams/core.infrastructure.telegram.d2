@@ -12,7 +12,8 @@ direction: down
 # Состояние (telegram.db) и обмен с Bot API сюда не входят.
 
 presentation: {
-  telegram-handlers: "telegram-handlers\n(вход)"
+  telegram-transport: "telegram.transport\n(соединение)"
+  telegram-handler: "telegram.handler\n(вход)"
 }
 
 infrastructure: {
@@ -34,7 +35,8 @@ application.ports: {
   resource-cache
 }
 
-presentation.telegram-handlers -> application.use-cases.enqueue-download
+presentation.telegram-transport -> presentation.telegram-handler: delivers updates
+presentation.telegram-handler -> application.use-cases.enqueue-download
 infrastructure.queue-poller -> application.use-cases.download-job
 infrastructure.queue-poller -> application.use-cases.deliver-job
 infrastructure.telegram-notifier -> application.ports.notifier: implements

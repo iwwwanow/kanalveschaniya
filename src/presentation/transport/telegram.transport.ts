@@ -1,6 +1,6 @@
 import { Telegraf, TelegramError } from "telegraf";
-import type { Logger } from "../application";
-import { registerHandlers, type TelegramHandlersDeps } from "./telegram-handlers";
+import type { Logger } from "../../application";
+import { registerHandlers, type TelegramHandlersDeps } from "../handlers";
 
 // Incoming adapter: the bot calls use cases, the queue/use cases know nothing about Telegraf.
 // The Telegraf instance itself is created at the composition root — the outgoing Telegram

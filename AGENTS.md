@@ -64,8 +64,8 @@ src/
 │   ├── db/               # app.db.ts / telegram.db.ts, schema/*.schema.ts, utils/schema.util.ts
 │   ├── workers/          # queue-poller.worker.ts: download and delivery pools
 │   └── index.ts          # layer barrel
-├── presentation/         # client interfaces: telegram bot/handlers, health.handler.ts,
-│                         # utils/extract-url.util.ts
+├── presentation/         # client interfaces: transport/telegram.transport.ts (connection
+│                         # lifecycle), handlers/*.handler.ts (event → use case), utils/
 ├── composition/          # infrastructure.module.ts → application.module.ts →
 │                         # presentation.module.ts, root.module.ts (composeApp), index.ts
 ├── config.ts             # the only process.env reader: zod schema → AppConfig
@@ -147,7 +147,7 @@ Therefore:
   logger) so nothing is printed by Bun's own (unredacted) handler. A rejection is logged and survived; an
   uncaught exception is logged and exits 1.
 - Never `console.log` an error object directly — use the logger.
-- `startBot` (`presentation/telegram-bot.ts`) restarts long polling in-process: telegraf only retries
+- `startBot` (`presentation/transport/telegram.transport.ts`) restarts long polling in-process: telegraf only retries
   getUpdates errors named `FetchError`, and Bun's native fetch (which also shims `node-fetch`) throws plain
   `Error` with `code: "ECONNRESET"`, which used to kill the process. `bot.catch` keeps a failing handler from
   tearing polling down.
