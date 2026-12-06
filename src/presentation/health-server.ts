@@ -1,4 +1,4 @@
-import { logger } from "../../logger";
+import { logger } from "../logger";
 
 // Incident 2026-08-26/27: the bot process hung (event loop stalled under host
 // I/O pressure) without crashing, so k8s never restarted it — only a full

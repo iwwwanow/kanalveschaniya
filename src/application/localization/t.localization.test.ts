@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import texts from "./telegram.localization.json";
-import { TEXT_PARAMS, assertTextsValid, t, type TextKey } from "./t";
+import texts from "./ru.localization.json";
+import { TEXT_PARAMS, assertTextsValid, t, type TextKey } from "./t.localization";
 
-describe("telegram.localization.json", () => {
+describe("ru.localization.json", () => {
   test("every text passes startup validation (no empty texts, no unknown placeholders)", () => {
     expect(() => assertTextsValid()).not.toThrow();
   });

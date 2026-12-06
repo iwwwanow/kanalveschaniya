@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_URLS_PER_MESSAGE, extractUrls } from "./extract-url";
+import { MAX_URLS_PER_MESSAGE, extractUrls } from "./extract-url.util";
 
 describe("extractUrls", () => {
   test("a bare link", () => {

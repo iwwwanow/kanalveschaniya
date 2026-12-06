@@ -1,4 +1,4 @@
-import texts from "./telegram.localization.json";
+import texts from "./ru.localization.json";
 
 // Keys come from the JSON itself: a key removed or misspelled in code (or deleted from the file)
 // fails `tsc`.
@@ -43,7 +43,7 @@ export function assertTextsValid(): void {
   for (const key of Object.keys(TEXT_PARAMS) as TextKey[]) {
     const template: unknown = texts[key];
     if (typeof template !== "string" || template.trim() === "") {
-      throw new Error(`text "${key}" is missing or empty in telegram.localization.json`);
+      throw new Error(`text "${key}" is missing or empty in ru.localization.json`);
     }
     const allowed = TEXT_PARAMS[key];
     for (const [, name] of template.matchAll(PLACEHOLDER)) {

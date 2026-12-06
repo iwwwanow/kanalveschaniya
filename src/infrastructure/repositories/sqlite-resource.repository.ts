@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import type { Resource, ResourceRepository } from "../../application";
-import { resourceTable } from "../db/schema/app";
+import { resourceTable } from "../db/schema/app.schema";
 
 export class SqliteResourceRepository implements ResourceRepository {
   private readonly orm;

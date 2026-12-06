@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BlockReason } from "../../application";
 import { TelegramNotifierAdapter } from "./telegram-notifier.adapter";
-import { t } from "../localization";
+import { t } from "../../application";
 
 function capture() {
   const sent: string[] = [];

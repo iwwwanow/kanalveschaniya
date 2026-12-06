@@ -11,6 +11,8 @@ import type {
   ResourceCachePort,
   ResourceRepository,
   StagedFilePort,
+  TelegramReplyRefsRepository,
+  TelegramUsersRepository,
 } from "../application";
 import {
   FsCacheAdapter,
@@ -27,9 +29,7 @@ import {
   YtDlpAdapter,
   openAppDb,
   openTelegramDb,
-  type TelegramReplyRefsRepository,
   type TelegramResourceRefsRepository,
-  type TelegramUsersRepository,
 } from "../infrastructure";
 
 // The infrastructure module: every concrete adapter and repository. Nothing outside composition/

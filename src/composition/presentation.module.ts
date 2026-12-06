@@ -1,6 +1,7 @@
 import type { Telegraf } from "telegraf";
 import type { AppConfig } from "../config";
-import { setupBot, startBot, startHealthServer, startQueuePollers, type BotRunner } from "../infrastructure";
+import { startQueuePollers } from "../infrastructure";
+import { setupBot, startBot, startHealthServer, type BotRunner } from "../presentation";
 import type { ApplicationModule } from "./application.module";
 import type { InfrastructureModule } from "./infrastructure.module";
 

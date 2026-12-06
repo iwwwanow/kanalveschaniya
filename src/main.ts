@@ -1,12 +1,11 @@
 import { BlockReason } from "./domain";
 import { loadConfig } from "./config";
-import { logger } from "./logger";
-import { registerSecret } from "./redact";
+import { logger, registerSecret } from "./logger";
 import { composeApp } from "./composition";
 
 const config = loadConfig(process.env);
 
-// Before anything can log: the token must never reach stdout/stderr (see redact.ts).
+// Before anything can log: the token must never reach stdout/stderr (see logger.ts).
 registerSecret(config.botToken);
 
 // Bun's native fetch ignores Node-style http.Agent (e.g. from https-proxy-agent);

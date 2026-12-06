@@ -1,9 +1,8 @@
 import type { Telegraf } from "telegraf";
 import { basename } from "path";
-import { BlockReason, type DownloadResult, type NotifierPort } from "../../application";
-import type { TelegramReplyRefsRepository } from "../repositories";
-import { sendMedia } from "./telegram-client/send-media";
-import { t, type TextKey } from "../localization/t";
+import { BlockReason, type DownloadResult, type NotifierPort, type TelegramReplyRefsRepository } from "../../application";
+import { sendMedia } from "./shared";
+import { t, type TextKey } from "../../application";
 
 export interface TelegramNotifierAdapterConfig {
   bot: Telegraf;

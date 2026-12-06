@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { telegramResourceRefsTable } from "../db/schema/telegram";
+import { telegramResourceRefsTable } from "../db/schema/telegram.schema";
 
 // resource_id → где лежит уже закэшированный файл в канале. Backing store для
 // ResourceCachePort. Telegram-понятие, поэтому интерфейс живёт рядом с реализацией.

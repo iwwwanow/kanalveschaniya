@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { describeError, redact, registerSecret } from "./redact";
+import { describeError, redact, registerSecret } from "./logger";
 
 const TOKEN = "123456789:AAH3k2LqZ9xWv-QrS_tUvWxYz01234567_8";
 

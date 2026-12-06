@@ -1,12 +1,10 @@
 import type { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { usersTable } from "../db/schema/telegram";
+import type { TelegramUsersRepository } from "../../application";
+import { usersTable } from "../db/schema/telegram.schema";
 
-// users lives in data/telegram.db — a telegram concept (user_id, username), not a domain
-// entity, so no application port; used only by the presentation handlers.
-export interface TelegramUsersRepository {
-  upsert(userId: number, username: string | null): Promise<void>;
-}
+// The contract lives in application/repositories: the presentation handlers write it, so the
+// contract must be importable from presentation. This is the data/telegram.db implementation.
 
 export class SqliteTelegramUsersRepository implements TelegramUsersRepository {
   private readonly orm;

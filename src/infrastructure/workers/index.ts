@@ -1,1 +1,1 @@
-export { startQueuePollers, type QueuePollerDeps } from "./queue-poller";
+export { startQueuePollers, type QueuePollerDeps } from "./queue-poller.worker";

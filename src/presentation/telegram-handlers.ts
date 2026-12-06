@@ -1,10 +1,14 @@
 import type { Telegraf } from "telegraf";
 import { message, channelPost } from "telegraf/filters";
-import { logger } from "../../logger";
-import { extractUrls } from "./extract-url";
-import { t } from "../localization";
-import type { EnqueueDownloadUseCase, GetUserQueueStatusUseCase } from "../../application";
-import type { TelegramReplyRefsRepository, TelegramUsersRepository } from "../repositories";
+import { logger } from "../logger";
+import { extractUrls } from "./utils/extract-url.util";
+import { t } from "../application";
+import type {
+  EnqueueDownloadUseCase,
+  GetUserQueueStatusUseCase,
+  TelegramReplyRefsRepository,
+  TelegramUsersRepository,
+} from "../application";
 
 export interface TelegramHandlersDeps {
   bot: Telegraf;

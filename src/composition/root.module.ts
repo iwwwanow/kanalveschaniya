@@ -1,6 +1,6 @@
 import { Telegraf } from "telegraf";
 import type { AppConfig } from "../config";
-import { assertTextsValid } from "../infrastructure";
+import { assertTextsValid } from "../application";
 import { buildApplication, type ApplicationModule } from "./application.module";
 import { buildInfrastructure, type InfrastructureModule } from "./infrastructure.module";
 import { buildPresentation, type PresentationModule } from "./presentation.module";
@@ -14,7 +14,7 @@ export interface App {
 }
 
 export function composeApp(config: AppConfig): App {
-  // Fail on boot (not mid-reply) if telegram.localization.json was edited into an invalid state.
+  // Fail on boot (not mid-reply) if ru.localization.json was edited into an invalid state.
   assertTextsValid();
 
   const bot = new Telegraf(config.botToken);
