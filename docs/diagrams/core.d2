@@ -6,94 +6,43 @@ vars: {
 
 direction: down
 
-# Зависимости направлены внутрь: composition -> infrastructure -> application -> domain.
-# Детали infrastructure — в core.infrastructure.ports.d2 и core.infrastructure.telegram.d2.
-composition -> infrastructure: builds concrete
-composition -> application: builds use cases
-infrastructure.presentation -> application.use-cases: calls
+# Вопрос: как слои зависят друг от друга. Детали — отдельными диаграммами:
+# core.infrastructure.ports.d2 (кто реализует какой порт) и core.infrastructure.telegram.d2
+# (где Telegram входит и выходит).
+# Все стрелки идут внутрь: composition -> presentation/infrastructure -> application -> domain.
+
+composition -> presentation: builds incoming adapters
+composition -> infrastructure.adapters: builds concrete
+composition -> infrastructure.repositories: builds concrete
+composition -> application.use-cases: builds use cases
+
+presentation -> application.use-cases: calls
 infrastructure.workers -> application.use-cases: calls
 infrastructure.adapters -> application.ports: implements
+infrastructure.adapters -> application.repositories: uses (telegram reply-refs)
 infrastructure.repositories -> application.repositories: implements
 
 application.use-cases -> application.ports: uses
 application.use-cases -> application.repositories: uses
-application.ports.resource-cache -> application.ports.resource-store: extends
-application.ports.resource-archive -> application.ports.resource-store: extends
-application.ports.resource-cache -> application.ports.delivery: extends
+application.ports -> domain.entities: uses the model
+application.repositories -> domain.entities: uses the model
 
-# telegram-репозитории (reply-refs, resource-refs, users): интерфейсы живут в самой
-# infrastructure рядом с реализацией (не доменное состояние), поэтому адаптеры и
-# presentation ходят в них напрямую.
-infrastructure.adapters -> infrastructure.repositories.telegram: uses
-infrastructure.presentation -> infrastructure.repositories.telegram: uses
+composition
+
+presentation
 
 infrastructure: {
-  presentation: {
-    telegram-bot
-    health-server
-  }
-  adapters: {
-    yt-dlp
-    telegram-notifier
-    telegram-channel-cache
-    fs-cache
-    staged-file
-    system-clock
-  }
-  repositories: {
-    sqlite: {
-      label: "sqlite (data/app.db)"
-      queue
-      resource
-      error-log
-    }
-    telegram: {
-      label: "telegram (data/telegram.db)"
-      reply-refs
-      resource-refs
-      users
-    }
-  }
-  workers: {
-    queue-poller
-  }
+  adapters
+  repositories
+  workers
 }
 
 application: {
-  use-cases: {
-    enqueue-download
-    get-user-queue-status
-    download-job
-    deliver-job
-    recover-stuck-jobs
-    requeue-blocked-jobs
-  }
-  ports: {
-    downloader
-    notifier
-    worker-log
-    staged-file
-    clock
-    resource-store
-    delivery
-    resource-archive: {
-      label: "resource-archive\n(resource-store + findFile)"
-    }
-    resource-cache: {
-      label: "resource-cache\n(resource-store + delivery)"
-    }
-  }
-  repositories: {
-    queue
-    resource
-    error-log
-  }
+  use-cases
+  ports
+  repositories
 }
 
 domain: {
-  entities: {
-    resource
-    queue-item
-    block-reason
-  }
+  entities
 }

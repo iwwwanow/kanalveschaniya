@@ -49,25 +49,27 @@ src/
 ├── application/
 │   ├── ports/            # outbound contracts: downloader, notifier, resource stores/delivery,
 │   │                     # staged file, clock, worker log
-│   ├── repositories/     # domain state contracts: queue, resource, error log
+│   ├── repositories/     # domain state contracts: queue, resource, error log; telegram reply-refs
+│   │                     # and users (needed by both presentation and the outgoing adapters)
 │   ├── use-cases/        # one class per scenario, single public execute()
 │   ├── shared/           # pure helpers (*.util.ts)
+│   ├── localization/     # ru.localization.json + t.localization.ts (both outer layers need texts)
 │   └── index.ts          # layer barrel
 ├── infrastructure/
 │   ├── adapters/         # yt-dlp, telegram-notifier, telegram-channel-cache, fs-cache,
-│   │                     # staged-file, system-clock (outbound); telegram-client/send-media is a
-│   │                     # shared helper, implements no port
-│   ├── repositories/     # sqlite implementations + telegram-owned refs/users (interface next to impl)
-│   ├── db/               # open DBs, migrate, Drizzle schema
-│   ├── presentation/     # incoming Telegram adapter, health server, URL extraction
-│   ├── localization/     # user-facing texts + t()
-│   ├── workers/          # queue-poller: download and delivery pools
+│   │                     # staged-file, system-clock (outbound); shared/telegram-send-media.helper.ts
+│   │                     # is a shared helper of two adapters, implements no port
+│   ├── repositories/     # sqlite implementations; telegram-resource-refs stays here — it is the
+│   │                     # channel cache's own store, nobody outside that adapter sees it
+│   ├── db/               # app.db.ts / telegram.db.ts, schema/*.schema.ts, utils/schema.util.ts
+│   ├── workers/          # queue-poller.worker.ts: download and delivery pools
 │   └── index.ts          # layer barrel
+├── presentation/         # incoming adapters: telegram bot/handlers, health endpoint,
+│                         # utils/extract-url.util.ts
 ├── composition/          # infrastructure.module.ts → application.module.ts →
 │                         # presentation.module.ts, root.module.ts (composeApp), index.ts
 ├── config.ts             # the only process.env reader: zod schema → AppConfig
-├── logger.ts             # the only logger, redacts every argument
-├── redact.ts             # masks the bot token in anything logged/persisted
+├── logger.ts             # the only logger + redaction (registerSecret/redact/describeError)
 └── main.ts               # loadConfig → registerSecret → composeApp → lifecycle (workers, health, bot, signals)
 ```
 
@@ -75,7 +77,7 @@ Composition modules pick the concrete implementations and are the only place tha
 (`arch-bnd-05`); use cases receive their dependencies through the constructor and never build adapters.
 `main.ts` owns lifecycle and exit codes.
 
-`presentation` is an incoming adapter: it calls `application`, while `telegram-notifier`/`telegram-channel-cache`
+`presentation` is a layer of incoming adapters: it calls `application`, while `telegram-notifier`/`telegram-channel-cache`
 are outgoing adapters that implement ports. Same technology, different roles (`arch-bnd-06`).
 
 ## Database
@@ -84,14 +86,14 @@ Two SQLite files in `DATA_DIR` (default `./data`), WAL mode:
 - `app.db` — `queue`, `resource`, `error_log`
 - `telegram.db` — `telegram_reply_refs`, `telegram_resource_refs`, `users`
 
-Schema = Drizzle tables in `src/infrastructure/db/schema/`, migrations = SQL files in `drizzle/app/` and
+Schema = Drizzle tables in `src/infrastructure/db/schema/*.schema.ts`, migrations = SQL files in `drizzle/app/` and
 `drizzle/telegram/` (shipped in the Docker image), applied on startup by `migrate()` in `openAppDb`/`openTelegramDb`
 (journal table `__drizzle_migrations`). The `0000_baseline` migrations are `CREATE TABLE IF NOT EXISTS`, so they are a
 no-op on databases that predate Drizzle.
 
 The resource id column is `resource_id` everywhere (`queue`, `resource`, `telegram_resource_refs`). Databases
 created before 2026-09 (`track_id`, `telegram_track_refs`) are converted on startup by the idempotent
-`renameColumnIfExists`/`renameTableIfExists` in `src/infrastructure/db/schema-utils.ts`, called from
+`renameColumnIfExists`/`renameTableIfExists` in `src/infrastructure/db/utils/schema.util.ts`, called from
 `openAppDb`/`openTelegramDb` before the Drizzle migrations. Not backward compatible: an older
 image can't read a converted database — back up `DATA_DIR` before deploying.
 
@@ -110,7 +112,7 @@ process died mid-download MAX_RETRIES times). Such jobs are `failed` with the re
   attempt; after `MAX_RETRIES` the job becomes `failed` / `crashed_repeatedly` and the user is notified.
 - `retry_after` — unix timestamp, job won't be claimed before this time (exponential backoff: 30s → 60s → 120s).
 
-**Changing the schema**: edit the table in `src/infrastructure/db/schema/{app,telegram}.ts`, run `bun run db:generate`
+**Changing the schema**: edit the table in `src/infrastructure/db/schema/{app,telegram}.schema.ts`, run `bun run db:generate`
 (drizzle-kit writes the next SQL file into `drizzle/app` or `drizzle/telegram`), review it, commit schema + SQL + the
 `meta/` snapshot together. Repositories (`infrastructure/repositories/`) are the only place that queries the tables; SQL the
 query builder can't express (`UPDATE … FROM` with a window function in `requeueByBlockReason`) stays raw via `sql`.
@@ -134,8 +136,8 @@ Every Bot API url contains the token, and Bun's fetch errors keep the full url i
 raw error print leaks it (it happened on 2026-09-23 — see `docs/diary/2026-09-26_token-in-logs-and-polling-crash.md`).
 Therefore:
 
-- `logger.*` pushes every argument through `redact()` (`src/redact.ts`) — the token pattern plus the exact
-  token registered by `registerSecret(config.botToken)` in `main.ts`. `errorMessage()` (`application/shared/error-message.util.ts`)
+- `logger.*` pushes every argument through `redact()` (`src/logger.ts`, next to the logger on purpose) — the
+  token pattern plus the exact token registered by `registerSecret(config.botToken)` in `main.ts`. `errorMessage()` (`application/shared/error-message.util.ts`)
   redacts too, since it is persisted in `error_log` / `queue.error`.
 - `main.ts` installs `unhandledRejection` / `uncaughtException` handlers so nothing is printed by Bun's own
   (unredacted) handler. A rejection is logged and survived; an uncaught exception is logged and exits 1.
@@ -147,11 +149,11 @@ Therefore:
 
 ## Bot texts
 
-Every user-facing text lives in `src/infrastructure/localization/telegram.localization.json` (flat keys, e.g.
-`message.queued`, `failure.geo`); code reads them through `t(key, params)` (`localization/t.ts`). Edit the JSON freely:
-a text may use `{placeholders}` from the list in `TEXT_PARAMS` (`t.ts`) — fewer than listed is fine, unknown ones fail
-`assertTextsValid()` on startup. Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key still used
-in code fails `tsc`. `localization/t.test.ts` checks the file.
+Every user-facing text lives in `src/application/localization/ru.localization.json` (one file per locale, flat
+keys, e.g. `message.queued`, `failure.geo`); code reads them through `t(key, params)` (`localization/t.localization.ts`).
+Edit the JSON freely: a text may use `{placeholders}` from the list in `TEXT_PARAMS` — fewer than listed is fine, unknown
+ones fail `assertTextsValid()` on startup. Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key
+still used in code fails `tsc`. `localization/t.localization.test.ts` checks the file.
 
 ## Downloader
 

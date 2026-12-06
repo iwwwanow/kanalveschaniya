@@ -6,18 +6,18 @@ vars: {
 
 direction: down
 
-# Вопрос: как infrastructure подключается к приложению? Telegram — три шва (вход, выход,
-# хранилище + доставка), плюс воркер, который запускает обработку задач (не Telegram).
-# Все стрелки — зависимости в коде и идут сверху вниз (внутрь). Состояние (telegram.db)
-# и обмен с Bot API сюда не входят.
+# Вопрос: где Telegram входит в приложение и где выходит, и что запускает обработку задач.
+# Вход — presentation (хендлеры вызывают юс-кейсы), выход — infrastructure/adapters (реализуют
+# порты), воркер к Telegram не относится. Все стрелки идут внутрь, к application.
+# Состояние (telegram.db) и обмен с Bot API сюда не входят.
 
-telegram: {
+presentation: {
   telegram-handlers: "telegram-handlers\n(вход)"
-  telegram-notifier: "telegram-notifier.adapter\n(выход)"
-  telegram-channel-cache: "telegram-channel-cache.adapter\n(хранилище + доставка)"
 }
 
-workers: {
+infrastructure: {
+  telegram-notifier: "telegram-notifier.adapter\n(выход)"
+  telegram-channel-cache: "telegram-channel-cache.adapter\n(хранилище + доставка)"
   queue-poller
 }
 
@@ -34,11 +34,11 @@ application.ports: {
   resource-cache
 }
 
-telegram.telegram-handlers -> application.use-cases.enqueue-download
-workers.queue-poller -> application.use-cases.download-job
-workers.queue-poller -> application.use-cases.deliver-job
-telegram.telegram-notifier -> application.ports.notifier: implements
-telegram.telegram-channel-cache -> application.ports.resource-cache: implements
+presentation.telegram-handlers -> application.use-cases.enqueue-download
+infrastructure.queue-poller -> application.use-cases.download-job
+infrastructure.queue-poller -> application.use-cases.deliver-job
+infrastructure.telegram-notifier -> application.ports.notifier: implements
+infrastructure.telegram-channel-cache -> application.ports.resource-cache: implements
 application.use-cases.download-job -> application.ports.notifier: uses
 application.use-cases.deliver-job -> application.ports.notifier: uses
 application.use-cases.download-job -> application.ports.resource-cache: uses
