@@ -106,6 +106,41 @@ describe("queue repository: delivery stage", () => {
   });
 });
 
+describe("queue repository: blocked reasons", () => {
+  test("requeueByBlockReason releases only the matching reason and staggers retry_after", async () => {
+    const { db } = newAppDb();
+    const queue = new SqliteQueueRepository(db);
+
+    const blocked = async (url: string, reason: BlockReason) => {
+      const id = await queue.enqueue({ url, userId: 1 });
+      await queue.updateStatus(id, QueueStatus.Failed, { error: reason, blockReason: reason, retries: 2 });
+      return id;
+    };
+    const first = await blocked("http://geo-1", BlockReason.Geo);
+    const second = await blocked("http://geo-2", BlockReason.Geo);
+    const drm = await blocked("http://drm", BlockReason.Drm);
+
+    await queue.requeueByBlockReason(BlockReason.Geo, QueueStatus.Pending, 30);
+
+    const row = (id: number) =>
+      db
+        .query<
+          { status: string; retries: number; error: string | null; block_reason: string | null; retry_after: number },
+          [number]
+        >("SELECT status, retries, error, block_reason, retry_after FROM queue WHERE id = ?")
+        .get(id)!;
+
+    for (const id of [first, second]) {
+      expect(row(id)).toMatchObject({ status: "pending", retries: 0, error: null, block_reason: null });
+    }
+    // `retry_after = unixepoch() + rn * stagger`: the oldest released job is claimable now, the next in 30s.
+    expect(row(second).retry_after - row(first).retry_after).toBe(30);
+
+    // A job blocked for another reason is left alone.
+    expect(row(drm)).toMatchObject({ status: "failed", retries: 2, block_reason: "drm", error: "drm" });
+  });
+});
+
 describe("resource / error log repositories", () => {
   test("resource: save overwrites the row (title, duration) and refreshes it; missing title/duration read as empty", async () => {
     const { db } = newAppDb();
