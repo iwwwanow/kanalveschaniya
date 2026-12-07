@@ -27,4 +27,4 @@ ENV TZ=Europe/Moscow
 
 VOLUME ["/app/data", "/app/content", "/tmp/ytdlp"]
 
-CMD ["bun", "run", "src/main.ts"]
+CMD ["bun", "run", "src/entrypoints/main.ts"]

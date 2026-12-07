@@ -1,12 +1,12 @@
 {
   "name": "iwwwanow_kanalveschaniya",
   "version": "0.0.0",
-  "module": "src/main.ts",
+  "module": "src/entrypoints/main.ts",
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun run --watch src/main.ts",
-    "start": "bun run src/main.ts",
+    "dev": "bun run --watch src/entrypoints/main.ts",
+    "start": "bun run src/entrypoints/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "db:generate": "drizzle-kit generate --config drizzle.app.config.ts && drizzle-kit generate --config drizzle.telegram.config.ts"

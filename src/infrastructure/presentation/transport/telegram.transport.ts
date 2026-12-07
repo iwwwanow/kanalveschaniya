@@ -1,5 +1,5 @@
 import { Telegraf, TelegramError } from "telegraf";
-import type { Logger } from "../../application";
+import type { Logger } from "../../../application";
 import { registerHandlers, type TelegramHandlersDeps } from "../handlers";
 
 // Incoming adapter: the bot calls use cases, the queue/use cases know nothing about Telegraf.

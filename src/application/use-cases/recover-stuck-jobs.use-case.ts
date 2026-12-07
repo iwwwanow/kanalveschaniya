@@ -1,6 +1,7 @@
 import { BlockReason, MAX_RETRIES, QueueStatus, backoffSeconds, type QueueItem } from "../../domain";
 import type { ClockPort, NotifierPort, StagedFilePort, Logger } from "../ports";
 import type { QueueRepository } from "../repositories";
+import { failureNotification } from "../notification";
 
 export interface RecoverStuckJobsDeps {
   queue: QueueRepository;
@@ -51,12 +52,18 @@ export class RecoverStuckJobsUseCase {
       blockReason: BlockReason.CrashedRepeatedly,
       filePath: null,
     });
-    await this.deps.notifier.notify(job.id, {
-      ok: false,
-      error,
-      retryable: false,
-      blockReason: BlockReason.CrashedRepeatedly,
-    });
+    await this.deps.notifier.notifyText(
+      job.id,
+      failureNotification(
+        {
+          ok: false,
+          error,
+          retryable: false,
+          blockReason: BlockReason.CrashedRepeatedly,
+        },
+        0,
+      ),
+    );
     if (job.filePath) await this.deps.stagedFile.remove(job.filePath);
     log.error(`job ${job.id} | crashed_repeatedly | exhausted after ${attempts} crash(es)`);
   }

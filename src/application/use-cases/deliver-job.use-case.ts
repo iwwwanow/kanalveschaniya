@@ -2,6 +2,7 @@ import { MAX_RETRIES, QueueStatus, backoffSeconds, type QueueItem, type Resource
 import type { ClockPort, NotifierPort, ResourceCachePort, StagedFilePort, Logger } from "../ports";
 import type { ErrorLogRepository, QueueRepository, ResourceRepository } from "../repositories";
 import { errorMessage } from "../shared";
+import { failureNotification } from "../notification";
 
 // Stage 2 of a job: the file staged by the download stage (QueueItem.filePath) goes to the caches
 // and to the user. It has its own retry budget (deliver_retries), so a failing delivery — Telegram,
@@ -48,7 +49,10 @@ export class DeliverJobUseCase {
       if (exhausted) {
         if (filePath) await this.deps.stagedFile.remove(filePath);
         await this.deps.queue.updateStatus(job.id, QueueStatus.Failed, { error, filePath: null });
-        await this.deps.notifier.notify(job.id, { ok: false, error, retryable: false });
+        await this.deps.notifier.notifyText(
+          job.id,
+          failureNotification({ ok: false, error, retryable: false }, 0),
+        );
       } else {
         const delaySeconds = backoffSeconds(job.deliverRetries);
         await this.deps.queue.updateStatus(job.id, QueueStatus.Downloaded, {
@@ -107,7 +111,10 @@ export class DeliverJobUseCase {
     await this.deps.errorLog.add(job.id, job.url, error);
     if (job.retries >= MAX_RETRIES) {
       await this.deps.queue.updateStatus(job.id, QueueStatus.Failed, { error, filePath: null });
-      await this.deps.notifier.notify(job.id, { ok: false, error, retryable: false });
+      await this.deps.notifier.notifyText(
+        job.id,
+        failureNotification({ ok: false, error, retryable: false }, 0),
+      );
       log.error(`job ${job.id} | staged file lost, no download attempts left`);
       return;
     }

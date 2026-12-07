@@ -1,6 +1,6 @@
 import chalk, { type ChalkInstance } from "chalk";
 import type { Logger } from "../../application";
-import { redact } from "./shared";
+import { redact } from "../shared";
 
 type Level = "info" | "warn" | "error" | "debug";
 

@@ -7,16 +7,15 @@ vars: {
 direction: down
 
 # Вопрос: где Telegram входит в приложение и где выходит, и что запускает обработку задач.
-# Вход — presentation (хендлеры вызывают юс-кейсы), выход — infrastructure/adapters (реализуют
-# порты), воркер к Telegram не относится. Все стрелки идут внутрь, к application.
-# Состояние (telegram.db) и обмен с Bot API сюда не входят.
-
-presentation: {
-  telegram-transport: "telegram.transport\n(соединение)"
-  telegram-handler: "telegram.handler\n(вход)"
-}
+# Вход — infrastructure/presentation (хендлеры вызывают юс-кейсы), выход —
+# infrastructure/adapters (реализуют порты), воркер к Telegram не относится. Все стрелки идут
+# внутрь, к application. Состояние (telegram.db) и обмен с Bot API сюда не входят.
 
 infrastructure: {
+  presentation: {
+    telegram-transport: "telegram.transport\n(соединение)"
+    telegram-handler: "telegram.handler\n(вход)"
+  }
   telegram-notifier: "telegram-notifier.adapter\n(выход)"
   telegram-channel-cache: "telegram-channel-cache.adapter\n(хранилище + доставка)"
   queue-poller
@@ -35,8 +34,8 @@ application.ports: {
   resource-cache
 }
 
-presentation.telegram-transport -> presentation.telegram-handler: delivers updates
-presentation.telegram-handler -> application.use-cases.enqueue-download
+infrastructure.presentation.telegram-transport -> infrastructure.presentation.telegram-handler: delivers updates
+infrastructure.presentation.telegram-handler -> application.use-cases.enqueue-download
 infrastructure.queue-poller -> application.use-cases.download-job
 infrastructure.queue-poller -> application.use-cases.deliver-job
 infrastructure.telegram-notifier -> application.ports.notifier: implements

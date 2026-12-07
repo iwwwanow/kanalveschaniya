@@ -2,7 +2,7 @@ import type { Telegraf } from "telegraf";
 import { basename } from "path";
 import type { Logger, Resource, ResourceCachePort, ResourceRepository, TelegramReplyRefsRepository } from "../../application";
 import type { TelegramResourceRefsStore } from "../repositories";
-import { sendMedia as defaultSendMedia } from "./shared";
+import { sendMedia as defaultSendMedia } from "../shared";
 
 export interface TelegramChannelCacheAdapterConfig {
   bot: Telegraf;

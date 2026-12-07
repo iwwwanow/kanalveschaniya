@@ -1,6 +1,6 @@
-import { BlockReason } from "./domain";
-import { loadConfig } from "./config";
-import { composeApp } from "./composition";
+import { BlockReason } from "../domain";
+import { loadConfig } from "../config";
+import { composeApp } from "../composition";
 
 const config = loadConfig(process.env);
 

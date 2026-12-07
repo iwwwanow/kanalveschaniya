@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "fs";
-import { BlockReason } from "../../domain";
 import { MB, makeFile, resource, rig, tmpDir } from "../../../tests/harness";
 
 const errorLogCount = (r: ReturnType<typeof rig>) =>
@@ -27,7 +26,7 @@ describe("download stage: outcomes", () => {
     expect(row.status).toBe("failed");
     expect(row.block_reason).toBe("too_large");
     expect(errorLogCount(r)).toBe(1);
-    expect(r.notes[0]).toMatchObject({ ok: false, blockReason: BlockReason.TooLarge });
+    expect(r.texts[0]).toMatchObject({ key: "failure.too_large" });
     expect(r.calls).toEqual(["download"]); // downloaded, but never archived or staged
     expect(row.file_path).toBeNull();
   });
@@ -67,8 +66,8 @@ describe("download stage: retryable failures", () => {
     const row = await r.runOnce(3);
 
     expect(row.status).toBe("failed");
-    expect(r.notes).toHaveLength(1);
-    expect(r.notes[0]).toMatchObject({ ok: false });
+    expect(r.texts).toHaveLength(1);
+    expect(r.texts[0]).toMatchObject({ key: "failure.generic" });
   });
 
   test("non-retryable error (404) -> failed at once, retries untouched, user notified", async () => {
@@ -77,7 +76,8 @@ describe("download stage: retryable failures", () => {
 
     expect(row.status).toBe("failed");
     expect(row.retries).toBe(0);
-    expect(r.notes).toHaveLength(1);
+    expect(r.texts).toHaveLength(1);
+    expect(r.texts[0]).toMatchObject({ key: "failure.not_found" });
   });
 });
 

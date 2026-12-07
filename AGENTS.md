@@ -6,7 +6,9 @@ Guidance for coding agents working in this repository.
 
 - **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.0.0`.
 - **Profile:** `service`.
-- **Deviations:** none recorded.
+- **Deviations:**
+  - `arch-tst-01` — линтер не подключён (нет конфига и `lint`-скрипта); до появления
+    `@iwwwanow/eslint-config` с профилем `service` и зелёного `lint` в CI. Запись 2026-12-07.
 
 ## Project Overview
 
@@ -53,31 +55,35 @@ src/
 │   │                     # and users (needed by both presentation and the outgoing adapters)
 │   ├── use-cases/        # one class per scenario, single public execute()
 │   ├── shared/           # pure helpers (*.util.ts)
-│   ├── localization/     # ru.localization.json + t.localization.ts (both outer layers need texts)
+│   ├── notification.ts   # message keys/params contract (no texts)
 │   └── index.ts          # layer barrel
 ├── infrastructure/
+│   ├── presentation/     # incoming adapters: transport/telegram.transport.ts (connection
+│   │                     # lifecycle), handlers/*.handler.ts (event → use case), utils/
 │   ├── adapters/         # yt-dlp, telegram-notifier, telegram-channel-cache, fs-cache,
-│   │                     # staged-file, system-clock, console-logger (outbound);
-│   │                     # shared/ holds helpers that implement no port
+│   │                     # staged-file, system-clock, console-logger (outbound)
 │   ├── repositories/     # sqlite implementations; telegram-resource-refs.store.ts stays here —
 │   │                     # it is the channel cache's own store, nobody outside that adapter sees it
 │   ├── db/               # app.db.ts / telegram.db.ts, schema/*.schema.ts, utils/schema.util.ts
 │   ├── workers/          # queue-poller.worker.ts: download and delivery pools
+│   ├── localization/     # ru.localization.json + t.localization.ts (all outer sub-areas read it)
+│   ├── shared/           # helpers that implement no port (redact, token patterns, sendMedia)
 │   └── index.ts          # layer barrel
-├── presentation/         # client interfaces: transport/telegram.transport.ts (connection
-│                         # lifecycle), handlers/*.handler.ts (event → use case), utils/
 ├── composition/          # infrastructure.module.ts → application.module.ts →
 │                         # presentation.module.ts, root.module.ts (composeApp), index.ts
 ├── config.ts             # the only process.env reader: zod schema → AppConfig
-└── main.ts               # loadConfig → composeApp → lifecycle (workers, health, bot, signals)
+└── entrypoints/
+    └── main.ts           # loadConfig → composeApp → lifecycle (workers, health, bot, signals)
 ```
 
 Composition modules pick the concrete implementations and are the only place that constructs them
 (`arch-bnd-05`); use cases receive their dependencies through the constructor and never build adapters.
-`main.ts` owns lifecycle and exit codes.
+`entrypoints/main.ts` owns lifecycle and exit codes.
 
-`presentation` is a layer of incoming adapters: it calls `application`, while `telegram-notifier`/`telegram-channel-cache`
-are outgoing adapters that implement ports. Same technology, different roles (`arch-bnd-06`).
+`infrastructure` is the outer contour: `presentation` (incoming adapters), `adapters` (outgoing),
+`workers` (drivers that call use cases), `localization` and `shared` are sibling sub-areas. `presentation`
+calls `application`; `telegram-notifier`/`telegram-channel-cache` implement ports and do not know use
+cases. Same technology, different roles (`arch-bnd-06`).
 
 ## Database
 
@@ -141,24 +147,25 @@ Therefore:
 - Redaction happens where text is written, not where it is produced: the logger masks every line, the sqlite
   repositories mask the error text they persist (`queue.error`, `error_log.error`). `application` knows nothing
   about secrets; `errorMessage()` only formats. The registry and the shapes live in
-  `infrastructure/adapters/shared/redact.helper.ts` and `telegram-token.helper.ts`, registered by
+  `infrastructure/shared/redact.helper.ts` and `telegram-token.helper.ts`, registered by
   `composeApp()` before the first line is written.
-- `main.ts` installs `unhandledRejection` / `uncaughtException` handlers (after `composeApp`, which owns the
-  logger) so nothing is printed by Bun's own (unredacted) handler. A rejection is logged and survived; an
-  uncaught exception is logged and exits 1.
+- `entrypoints/main.ts` installs `unhandledRejection` / `uncaughtException` handlers (after
+  `composeApp`, which owns the logger) so nothing is printed by Bun's own (unredacted) handler. A
+  rejection is logged and survived; an uncaught exception is logged and exits 1.
 - Never `console.log` an error object directly — use the logger.
-- `startBot` (`presentation/transport/telegram.transport.ts`) restarts long polling in-process: telegraf only retries
+- `startBot` (`infrastructure/presentation/transport/telegram.transport.ts`) restarts long polling in-process: telegraf only retries
   getUpdates errors named `FetchError`, and Bun's native fetch (which also shims `node-fetch`) throws plain
   `Error` with `code: "ECONNRESET"`, which used to kill the process. `bot.catch` keeps a failing handler from
   tearing polling down.
 
 ## Bot texts
 
-Every user-facing text lives in `src/application/localization/ru.localization.json` (one file per locale, flat
+Every user-facing text lives in `src/infrastructure/localization/ru.localization.json` (one file per locale, flat
 keys, e.g. `message.queued`, `failure.geo`); code reads them through `t(key, params)` (`localization/t.localization.ts`).
-Edit the JSON freely: a text may use `{placeholders}` from the list in `TEXT_PARAMS` — fewer than listed is fine, unknown
-ones fail `assertTextsValid()` on startup. Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key
-still used in code fails `tsc`. `localization/t.localization.test.ts` checks the file.
+Edit the JSON freely: a text may use `{placeholders}` from the list in `TEXT_PARAMS` in
+`application/notification.ts` — fewer than listed is fine, unknown ones fail `assertTextsValid()` on startup.
+Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key still used in code fails `tsc`.
+`localization/t.localization.test.ts` checks the file.
 
 ## Downloader
 

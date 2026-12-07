@@ -14,6 +14,7 @@ import { DeliverJobUseCase, DownloadJobUseCase } from "../src/application";
 import type {
   DownloadResult,
   DownloaderPort,
+  Notification,
   NotifierPort,
   Resource,
   ResourceArchivePort,
@@ -83,6 +84,7 @@ export function rig(opts: RigOptions = {}) {
   const queue = new SqliteQueueRepository(db);
   const calls: string[] = [];
   const notes: DownloadResult[] = [];
+  const texts: Notification[] = [];
   const files: string[] = [];
   let infoCalls = 0;
   const playlistSummaries: Array<{ queued: number; cached: number }> = [];
@@ -129,6 +131,9 @@ export function rig(opts: RigOptions = {}) {
     notify: async (_jobId, result) => {
       await opts.notify?.();
       notes.push(result);
+    },
+    notifyText: async (_jobId, message) => {
+      texts.push(message);
     },
     notifyPlaylistQueued: async (_jobId, summary) => {
       playlistSummaries.push(summary);
@@ -190,6 +195,7 @@ export function rig(opts: RigOptions = {}) {
     queue,
     calls,
     notes,
+    texts,
     files,
     playlistSummaries,
     row,

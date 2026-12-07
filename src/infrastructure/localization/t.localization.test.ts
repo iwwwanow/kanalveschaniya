@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { TEXT_PARAMS, type TextKey } from "../../application";
 import texts from "./ru.localization.json";
-import { TEXT_PARAMS, assertTextsValid, t, type TextKey } from "./t.localization";
+import { assertTextsValid, t } from "./t.localization";
 
 describe("ru.localization.json", () => {
   test("every text passes startup validation (no empty texts, no unknown placeholders)", () => {
