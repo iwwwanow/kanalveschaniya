@@ -4,11 +4,9 @@ Guidance for coding agents working in this repository.
 
 ## Playbook
 
-- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.0.0`.
+- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.3.0`.
 - **Profile:** `service`.
-- **Deviations:**
-  - `arch-tst-01` — линтер не подключён (нет конфига и `lint`-скрипта); до появления
-    `@iwwwanow/eslint-config` с профилем `service` и зелёного `lint` в CI. Запись 2026-12-07.
+- **Deviations:** нет.
 
 ## Project Overview
 
@@ -54,8 +52,7 @@ src/
 │   ├── repositories/     # domain state contracts: queue, resource, error log; telegram reply-refs
 │   │                     # and users (needed by both presentation and the outgoing adapters)
 │   ├── use-cases/        # one class per scenario, single public execute()
-│   ├── shared/           # pure helpers (*.util.ts)
-│   ├── notification.ts   # message keys/params contract (no texts)
+│   ├── shared/           # pure helpers (*.util.ts), including the message contract
 │   └── index.ts          # layer barrel
 ├── infrastructure/
 │   ├── presentation/     # incoming adapters: transport/telegram.transport.ts (connection
@@ -163,7 +160,7 @@ Therefore:
 Every user-facing text lives in `src/infrastructure/localization/ru.localization.json` (one file per locale, flat
 keys, e.g. `message.queued`, `failure.geo`); code reads them through `t(key, params)` (`localization/t.localization.ts`).
 Edit the JSON freely: a text may use `{placeholders}` from the list in `TEXT_PARAMS` in
-`application/notification.ts` — fewer than listed is fine, unknown ones fail `assertTextsValid()` on startup.
+`application/shared/notification.util.ts` — fewer than listed is fine, unknown ones fail `assertTextsValid()` on startup.
 Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key still used in code fails `tsc`.
 `localization/t.localization.test.ts` checks the file.
 
@@ -201,12 +198,12 @@ All read once by `loadConfig(env)` in `src/config.ts` (zod schema); a missing or
 
 - Unit tests live next to the code: `*.test.ts` (use cases — `*.use-case.test.ts`), ports faked.
 - Integration tests that raise a real boundary (SQLite, files) live in `tests/`; shared setup — `tests/harness.ts`.
-- `bun test` runs both. Release requires typecheck + tests to pass.
+- `bun test` runs both. Release requires typecheck, lint and tests to pass.
 
 ## CI/CD
 
 GitHub Actions in `.github/workflows/release.yml`:
-1. **test** job — `bun install --frozen-lockfile`, typecheck and `bun test` in the same `oven/bun` image as prod; the release waits for it
+1. **test** job — `bun install --frozen-lockfile`, typecheck, lint and `bun test` in the same `oven/bun` image as prod; the release waits for it
 2. **release** job — semantic-release on push to `master`/`beta`, bumps version, creates GitHub release, updates `package.json` + `CHANGELOG.md`
 3. **docker** job — builds multi-platform image (amd64/arm64), pushes to `ghcr.io/iwwwanow/kanalveschaniya:VERSION` and `:latest`
 
