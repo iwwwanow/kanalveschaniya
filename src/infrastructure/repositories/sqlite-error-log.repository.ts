@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import type { ErrorLogRepository } from "../../application";
-import { redact } from "../adapters/shared";
+import { redact } from "../shared";
 import { errorLogTable } from "../db/schema/app.schema";
 
 export class SqliteErrorLogRepository implements ErrorLogRepository {

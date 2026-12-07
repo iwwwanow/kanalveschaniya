@@ -9,14 +9,14 @@ direction: down
 # Вопрос: как слои зависят друг от друга. Детали — отдельными диаграммами:
 # core.infrastructure.ports.d2 (кто реализует какой порт) и core.infrastructure.telegram.d2
 # (где Telegram входит и выходит).
-# Все стрелки идут внутрь: composition -> presentation/infrastructure -> application -> domain.
+# Все стрелки идут внутрь: composition -> infrastructure -> application -> domain.
 
-composition -> presentation: builds incoming adapters
+composition -> infrastructure.presentation: builds incoming adapters
 composition -> infrastructure.adapters: builds concrete
 composition -> infrastructure.repositories: builds concrete
 composition -> application.use-cases: builds use cases
 
-presentation -> application.use-cases: calls
+infrastructure.presentation -> application.use-cases: calls
 infrastructure.workers -> application.use-cases: calls
 infrastructure.adapters -> application.ports: implements
 infrastructure.adapters -> application.repositories: uses (telegram reply-refs)
@@ -29,12 +29,13 @@ application.repositories -> domain.entities: uses the model
 
 composition
 
-presentation
-
 infrastructure: {
+  presentation
   adapters
   repositories
   workers
+  localization
+  shared
 }
 
 application: {

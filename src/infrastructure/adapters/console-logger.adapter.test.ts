@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { describeError } from "./console-logger.adapter";
-import { registerPattern } from "./shared";
-import { TELEGRAM_TOKEN_PATTERN, telegramTokenReplacement } from "./shared";
+import { registerPattern } from "../shared";
+import { TELEGRAM_TOKEN_PATTERN, telegramTokenReplacement } from "../shared";
 
 registerPattern(TELEGRAM_TOKEN_PATTERN, telegramTokenReplacement);
 

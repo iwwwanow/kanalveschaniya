@@ -11,6 +11,7 @@ import type {
 } from "../ports";
 import type { ErrorLogRepository, QueueRepository, ResourceRepository } from "../repositories";
 import { errorMessage } from "../shared";
+import { failureNotification } from "../shared/notification.util";
 
 // Stage 1 of a job: resolve the resource, serve it from a cache/archive if we already have it,
 // otherwise download it, archive it and stage the file for the delivery stage (deliver-job.use-case.ts).
@@ -61,7 +62,10 @@ export class DownloadJobUseCase {
 
       if (exhausted) {
         await this.deps.queue.updateStatus(job.id, QueueStatus.Failed, { error });
-        await this.deps.notifier.notify(job.id, { ok: false, error, retryable: false });
+        await this.deps.notifier.notifyText(
+          job.id,
+          failureNotification({ ok: false, error, retryable: false }, this.limitMb()),
+        );
       } else {
         const delaySeconds = backoffSeconds(job.retries);
         const retryAt = this.deps.clock.nowSeconds() + delaySeconds;
@@ -239,6 +243,10 @@ export class DownloadJobUseCase {
       blockReason: result.blockReason ?? null,
       filePath: null,
     });
-    await this.deps.notifier.notify(job.id, result);
+    await this.deps.notifier.notifyText(job.id, failureNotification(result, this.limitMb()));
+  }
+
+  private limitMb(): number {
+    return Math.round(this.deps.maxFileSizeBytes / 1024 / 1024);
   }
 }

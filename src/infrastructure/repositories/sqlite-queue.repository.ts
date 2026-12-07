@@ -8,7 +8,7 @@ import {
   type QueueItem,
   type QueueRepository,
 } from "../../application";
-import { redact } from "../adapters/shared";
+import { redact } from "../shared";
 import { queueTable } from "../db/schema/app.schema";
 
 type QueueRow = typeof queueTable.$inferSelect;

@@ -73,7 +73,6 @@ export function buildInfrastructure(config: AppConfig, bot: Telegraf): Infrastru
     bot,
     botToken: config.botToken,
     replyRefs,
-    maxFileSizeBytes: config.maxFileSizeBytes,
   });
 
   const caches: ResourceCachePort[] = [];

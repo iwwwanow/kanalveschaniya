@@ -4,9 +4,19 @@ Guidance for coding agents working in this repository.
 
 ## Playbook
 
-- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.0.0`.
+- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.3.1`.
 - **Profile:** `service`.
-- **Deviations:** none recorded.
+- **Deviations:**
+  - `arch-nam-02`/`arch-tst-04` — unit tests of five use cases raise a real SQLite and real adapters
+    (`src/application/use-cases/*.use-case.test.ts`, `tests/harness.ts`); reason: the scenarios were
+    covered before port fakes existed, and the stage rules live in the repository SQL; recorded
+    2026-12-07; removed after the five tests move to fakes and the query-level rules
+    (`requeueByBlockReason`, `findStuck*`) are covered in `tests/repositories.test.ts`.
+  - `arch-rel-05` — no timeouts on `Bun.spawn` (yt-dlp) and `fetch` (upload), and Bot API errors are
+    not classified permanent/transient (`yt-dlp.adapter.ts:173`,
+    `shared/telegram-send-media.helper.ts:46,53`); reason: per-call budgets are not chosen yet;
+    recorded 2026-12-07; removed after explicit limits per call and the permanent/transient mapping.
+    Context — `docs/backlog/2026-12-07_architecture-audit.md`.
 
 ## Project Overview
 
@@ -52,32 +62,35 @@ src/
 │   ├── repositories/     # domain state contracts: queue, resource, error log; telegram reply-refs
 │   │                     # and users (needed by both presentation and the outgoing adapters)
 │   ├── use-cases/        # one class per scenario, single public execute()
-│   ├── shared/           # pure helpers (*.util.ts)
-│   ├── localization/     # ru.localization.json + t.localization.ts (both outer layers need texts)
+│   ├── shared/           # pure helpers (*.util.ts), including the message contract
 │   └── index.ts          # layer barrel
 ├── infrastructure/
+│   ├── presentation/     # incoming adapters: transport/telegram.transport.ts (connection
+│   │                     # lifecycle), handlers/*.handler.ts (event → use case), utils/
 │   ├── adapters/         # yt-dlp, telegram-notifier, telegram-channel-cache, fs-cache,
-│   │                     # staged-file, system-clock, console-logger (outbound);
-│   │                     # shared/ holds helpers that implement no port
+│   │                     # staged-file, system-clock, console-logger (outbound)
 │   ├── repositories/     # sqlite implementations; telegram-resource-refs.store.ts stays here —
 │   │                     # it is the channel cache's own store, nobody outside that adapter sees it
 │   ├── db/               # app.db.ts / telegram.db.ts, schema/*.schema.ts, utils/schema.util.ts
 │   ├── workers/          # queue-poller.worker.ts: download and delivery pools
+│   ├── localization/     # ru.localization.json + t.localization.ts (all outer sub-areas read it)
+│   ├── shared/           # helpers that implement no port (redact, token patterns, sendMedia)
 │   └── index.ts          # layer barrel
-├── presentation/         # client interfaces: transport/telegram.transport.ts (connection
-│                         # lifecycle), handlers/*.handler.ts (event → use case), utils/
 ├── composition/          # infrastructure.module.ts → application.module.ts →
 │                         # presentation.module.ts, root.module.ts (composeApp), index.ts
 ├── config.ts             # the only process.env reader: zod schema → AppConfig
-└── main.ts               # loadConfig → composeApp → lifecycle (workers, health, bot, signals)
+└── entrypoints/
+    └── main.ts           # loadConfig → composeApp → lifecycle (workers, health, bot, signals)
 ```
 
 Composition modules pick the concrete implementations and are the only place that constructs them
 (`arch-bnd-05`); use cases receive their dependencies through the constructor and never build adapters.
-`main.ts` owns lifecycle and exit codes.
+`entrypoints/main.ts` owns lifecycle and exit codes.
 
-`presentation` is a layer of incoming adapters: it calls `application`, while `telegram-notifier`/`telegram-channel-cache`
-are outgoing adapters that implement ports. Same technology, different roles (`arch-bnd-06`).
+`infrastructure` is the outer contour: `presentation` (incoming adapters), `adapters` (outgoing),
+`workers` (drivers that call use cases), `localization` and `shared` are sibling sub-areas. `presentation`
+calls `application`; `telegram-notifier`/`telegram-channel-cache` implement ports and do not know use
+cases. Same technology, different roles (`arch-bnd-06`).
 
 ## Database
 
@@ -141,24 +154,25 @@ Therefore:
 - Redaction happens where text is written, not where it is produced: the logger masks every line, the sqlite
   repositories mask the error text they persist (`queue.error`, `error_log.error`). `application` knows nothing
   about secrets; `errorMessage()` only formats. The registry and the shapes live in
-  `infrastructure/adapters/shared/redact.helper.ts` and `telegram-token.helper.ts`, registered by
+  `infrastructure/shared/redact.helper.ts` and `telegram-token.helper.ts`, registered by
   `composeApp()` before the first line is written.
-- `main.ts` installs `unhandledRejection` / `uncaughtException` handlers (after `composeApp`, which owns the
-  logger) so nothing is printed by Bun's own (unredacted) handler. A rejection is logged and survived; an
-  uncaught exception is logged and exits 1.
+- `entrypoints/main.ts` installs `unhandledRejection` / `uncaughtException` handlers (after
+  `composeApp`, which owns the logger) so nothing is printed by Bun's own (unredacted) handler. A
+  rejection is logged and survived; an uncaught exception is logged and exits 1.
 - Never `console.log` an error object directly — use the logger.
-- `startBot` (`presentation/transport/telegram.transport.ts`) restarts long polling in-process: telegraf only retries
+- `startBot` (`infrastructure/presentation/transport/telegram.transport.ts`) restarts long polling in-process: telegraf only retries
   getUpdates errors named `FetchError`, and Bun's native fetch (which also shims `node-fetch`) throws plain
   `Error` with `code: "ECONNRESET"`, which used to kill the process. `bot.catch` keeps a failing handler from
   tearing polling down.
 
 ## Bot texts
 
-Every user-facing text lives in `src/application/localization/ru.localization.json` (one file per locale, flat
+Every user-facing text lives in `src/infrastructure/localization/ru.localization.json` (one file per locale, flat
 keys, e.g. `message.queued`, `failure.geo`); code reads them through `t(key, params)` (`localization/t.localization.ts`).
-Edit the JSON freely: a text may use `{placeholders}` from the list in `TEXT_PARAMS` — fewer than listed is fine, unknown
-ones fail `assertTextsValid()` on startup. Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key
-still used in code fails `tsc`. `localization/t.localization.test.ts` checks the file.
+Edit the JSON freely: a text may use `{placeholders}` from the list in `TEXT_PARAMS` in
+`application/shared/notification.util.ts` — fewer than listed is fine, unknown ones fail `assertTextsValid()` on startup.
+Adding a text = a key in the JSON + an entry in `TEXT_PARAMS`; removing a key still used in code fails `tsc`.
+`localization/t.localization.test.ts` checks the file.
 
 ## Downloader
 
@@ -194,12 +208,12 @@ All read once by `loadConfig(env)` in `src/config.ts` (zod schema); a missing or
 
 - Unit tests live next to the code: `*.test.ts` (use cases — `*.use-case.test.ts`), ports faked.
 - Integration tests that raise a real boundary (SQLite, files) live in `tests/`; shared setup — `tests/harness.ts`.
-- `bun test` runs both. Release requires typecheck + tests to pass.
+- `bun test` runs both. Release requires typecheck, lint and tests to pass.
 
 ## CI/CD
 
 GitHub Actions in `.github/workflows/release.yml`:
-1. **test** job — `bun install --frozen-lockfile`, typecheck and `bun test` in the same `oven/bun` image as prod; the release waits for it
+1. **test** job — `bun install --frozen-lockfile`, typecheck, lint and `bun test` in the same `oven/bun` image as prod; the release waits for it
 2. **release** job — semantic-release on push to `master`/`beta`, bumps version, creates GitHub release, updates `package.json` + `CHANGELOG.md`
 3. **docker** job — builds multi-platform image (amd64/arm64), pushes to `ghcr.io/iwwwanow/kanalveschaniya:VERSION` and `:latest`
 

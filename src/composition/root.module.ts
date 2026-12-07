@@ -1,7 +1,12 @@
 import { Telegraf } from "telegraf";
 import type { AppConfig } from "../config";
-import { assertTextsValid } from "../application";
-import { registerPattern, registerSecret, TELEGRAM_TOKEN_PATTERN, telegramTokenReplacement } from "../infrastructure";
+import {
+  assertTextsValid,
+  registerPattern,
+  registerSecret,
+  TELEGRAM_TOKEN_PATTERN,
+  telegramTokenReplacement,
+} from "../infrastructure";
 import { buildApplication, type ApplicationModule } from "./application.module";
 import { buildInfrastructure, type InfrastructureModule } from "./infrastructure.module";
 import { buildPresentation, type PresentationModule } from "./presentation.module";

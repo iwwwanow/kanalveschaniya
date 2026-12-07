@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { QueueStatus } from "../../../domain/queue";
+import type { QueueStatus } from "../../../domain";
 
 // app.db — application/domain-owned tables. Column types mirror the tables that already exist in
 // production databases (see drizzle/app/0000_*.sql, the baseline).

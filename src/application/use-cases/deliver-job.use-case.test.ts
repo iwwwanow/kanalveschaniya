@@ -83,8 +83,8 @@ describe("delivery stage", () => {
     expect(row.status).toBe("failed");
     expect(row.file_path).toBeNull();
     expect(existsSync(staged.file_path!)).toBe(false);
-    expect(r.notes).toHaveLength(1);
-    expect(r.notes[0]).toMatchObject({ ok: false });
+    expect(r.texts).toHaveLength(1);
+    expect(r.texts[0]).toMatchObject({ key: "failure.generic" });
     expect(errorLogCount(r)).toBeGreaterThan(0);
   });
 
@@ -113,6 +113,6 @@ describe("delivery stage", () => {
     const row = await r.deliverNext();
 
     expect(row.status).toBe("failed");
-    expect(r.notes).toHaveLength(1);
+    expect(r.texts).toHaveLength(1);
   });
 });
