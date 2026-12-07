@@ -11,7 +11,7 @@ import type {
 } from "../ports";
 import type { ErrorLogRepository, QueueRepository, ResourceRepository } from "../repositories";
 import { errorMessage } from "../shared";
-import { failureNotification } from "../notification";
+import { failureNotification } from "../shared/notification.util";
 
 // Stage 1 of a job: resolve the resource, serve it from a cache/archive if we already have it,
 // otherwise download it, archive it and stage the file for the delivery stage (deliver-job.use-case.ts).

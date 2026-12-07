@@ -1,5 +1,4 @@
 export * from "../domain";
-export * from "./notification";
 export * from "./ports";
 export * from "./repositories";
 export * from "./shared";

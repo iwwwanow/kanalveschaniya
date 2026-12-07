@@ -1,7 +1,7 @@
 import { BlockReason, MAX_RETRIES, QueueStatus, backoffSeconds, type QueueItem } from "../../domain";
 import type { ClockPort, NotifierPort, StagedFilePort, Logger } from "../ports";
 import type { QueueRepository } from "../repositories";
-import { failureNotification } from "../notification";
+import { failureNotification } from "../shared/notification.util";
 
 export interface RecoverStuckJobsDeps {
   queue: QueueRepository;

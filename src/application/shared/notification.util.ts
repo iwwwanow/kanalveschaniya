@@ -1,5 +1,5 @@
-import { BlockReason } from "../domain";
-import type { DownloadResult } from "./ports/downloader.port";
+import { BlockReason } from "../../domain";
+import type { DownloadResult } from "../ports/downloader.port";
 
 // The message contract: keys and their placeholders live in application, the texts themselves
 // live in infrastructure/localization. This keeps application free of user-facing copy while

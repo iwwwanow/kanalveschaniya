@@ -1,4 +1,4 @@
-import { BlockReason } from "../domain";
+import { BlockReason } from "../application";
 import { loadConfig } from "../config";
 import { composeApp } from "../composition";
 

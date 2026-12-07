@@ -2,7 +2,7 @@ import { MAX_RETRIES, QueueStatus, backoffSeconds, type QueueItem, type Resource
 import type { ClockPort, NotifierPort, ResourceCachePort, StagedFilePort, Logger } from "../ports";
 import type { ErrorLogRepository, QueueRepository, ResourceRepository } from "../repositories";
 import { errorMessage } from "../shared";
-import { failureNotification } from "../notification";
+import { failureNotification } from "../shared/notification.util";
 
 // Stage 2 of a job: the file staged by the download stage (QueueItem.filePath) goes to the caches
 // and to the user. It has its own retry budget (deliver_retries), so a failing delivery — Telegram,

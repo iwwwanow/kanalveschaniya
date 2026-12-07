@@ -1,4 +1,4 @@
-import type { Notification } from "../notification";
+import type { Notification } from "../shared/notification.util";
 import type { DownloadResult } from "./downloader.port";
 
 export interface PlaylistQueuedSummary {
