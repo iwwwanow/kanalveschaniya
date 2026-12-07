@@ -22,7 +22,7 @@ Telegram-бот для скачивания музыки/видео через y
 - `ALLOW_PLAYLIST_DOWNLOADS` (`src/config.ts`, default `false`) — плейлисты отклоняются на `getInfo()` и
   `download()`, пока явно не включено. Реакция на инцидент 2026-08-26 (SoundCloud-альбом на 1891 трек
   зависил yt-dlp в D-state под I/O-голоданием Pi).
-- `/healthz` + `HEALTH_PORT` (`src/infrastructure/presentation/health-server.ts`) — heartbeat-таймер,
+- `/healthz` + `HEALTH_PORT` (`src/infrastructure/presentation/handlers/health.handler.ts`) — heartbeat-таймер,
   503 если event loop подвис. Подключён как `livenessProbe` в манифесте `infrastructure`-репо (коммит
   `c53ad27`) — реакция на то, что зависший (не упавший) под раньше требовал ручного ребута ноды.
 - 2026-09-06 (диари `2026-09-06_oom-restart-storm-research.md`): `c132158` — аплоад стримится с диска;

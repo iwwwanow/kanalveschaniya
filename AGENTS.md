@@ -6,9 +6,17 @@ Guidance for coding agents working in this repository.
 
 - **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.3.1`.
 - **Profile:** `service`.
-- **Deviations:** нет.
-- **Known debt:** `nam-02`/`tst-04` (тесты юс-кейсов на фейках) и `rel-05` (таймауты внешних
-  вызовов) — `docs/planning.md`.
+- **Deviations:**
+  - `arch-nam-02`/`arch-tst-04` — unit tests of five use cases raise a real SQLite and real adapters
+    (`src/application/use-cases/*.use-case.test.ts`, `tests/harness.ts`); reason: the scenarios were
+    covered before port fakes existed, and the stage rules live in the repository SQL; recorded
+    2026-12-07; removed after the five tests move to fakes and the query-level rules
+    (`requeueByBlockReason`, `findStuck*`) are covered in `tests/repositories.test.ts`.
+  - `arch-rel-05` — no timeouts on `Bun.spawn` (yt-dlp) and `fetch` (upload), and Bot API errors are
+    not classified permanent/transient (`yt-dlp.adapter.ts:173`,
+    `shared/telegram-send-media.helper.ts:46,53`); reason: per-call budgets are not chosen yet;
+    recorded 2026-12-07; removed after explicit limits per call and the permanent/transient mapping.
+    Context — `docs/backlog/2026-12-07_architecture-audit.md`.
 
 ## Project Overview
 
