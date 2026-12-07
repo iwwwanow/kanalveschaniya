@@ -7,6 +7,8 @@ Guidance for coding agents working in this repository.
 - **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.3.0`.
 - **Profile:** `service`.
 - **Deviations:** нет.
+- **Known debt:** `nam-02`/`tst-04` (тесты юс-кейсов на фейках) и `rel-05` (таймауты внешних
+  вызовов) — `docs/planning.md`.
 
 ## Project Overview
 
