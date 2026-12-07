@@ -11,7 +11,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@iwwwanow/eslint-config": "1.3.0",
+        "@iwwwanow/eslint-config": "1.3.1",
         "@types/bun": "latest",
         "drizzle-kit": "^0.31.10",
         "eslint": "10.16.0",
@@ -116,7 +116,7 @@
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 
-    "@iwwwanow/eslint-config": ["@iwwwanow/eslint-config@1.3.0", "https://npm.pkg.github.com/download/@iwwwanow/eslint-config/1.3.0/84c72d1636d82ae9ada9c76404b229fe313908fc", { "dependencies": { "eslint-import-resolver-typescript": "4.4.5", "eslint-plugin-boundaries": "7.4.5", "eslint-plugin-check-file": "3.3.2", "eslint-plugin-import-x": "4.18.1", "eslint-plugin-svelte": "3.24.1", "typescript-eslint": "8.74.0" }, "peerDependencies": { "eslint": ">=9", "svelte": ">=5", "typescript": ">=4.8.4 <6.1.0" } }, "sha512-qqzbpB5fpMW+0HNXl1k72WiMVFJ/YhLJ2CAtyX4kWOH3PHBr7KCEzLhbNHgjVq123htcEYdUCMRXawLQFYcBtA=="],
+    "@iwwwanow/eslint-config": ["@iwwwanow/eslint-config@1.3.1", "https://npm.pkg.github.com/download/@iwwwanow/eslint-config/1.3.1/b8ddfdfecbe115d63dbcf6c1e5124b16032ef221", { "dependencies": { "eslint-import-resolver-typescript": "4.4.5", "eslint-plugin-boundaries": "7.4.5", "eslint-plugin-check-file": "3.3.2", "eslint-plugin-import-x": "4.18.1", "eslint-plugin-svelte": "3.24.1", "typescript-eslint": "8.74.0" }, "peerDependencies": { "eslint": ">=9", "svelte": ">=5", "typescript": ">=4.8.4 <6.1.0" } }, "sha512-1uiOFB+65bzYr7lmJ3Vk1VuNT6kfpGa89zFCIqdp0K4ix50+q36mk1X6dY2zHeZSPr5phUn2gmXxMmIkK4aN+A=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 

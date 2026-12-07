@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Playbook
 
-- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.3.0`.
+- **Playbook:** [`iwwwanow/architecture`](https://github.com/iwwwanow/architecture) `v1.3.1`.
 - **Profile:** `service`.
 - **Deviations:** нет.
 - **Known debt:** `nam-02`/`tst-04` (тесты юс-кейсов на фейках) и `rel-05` (таймауты внешних
